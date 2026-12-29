@@ -1,0 +1,6 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "shadowlamp:block/shadow_lamp"
+  }
+}

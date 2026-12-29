@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "particle": "shadowlamp:block/shadow_lamp_side",
+    "north": "shadowlamp:block/shadow_lamp_front",
+    "south": "shadowlamp:block/shadow_lamp_side",
+    "east": "shadowlamp:block/shadow_lamp_side",
+    "west": "shadowlamp:block/shadow_lamp_side",
+    "up": "shadowlamp:block/shadow_lamp_side",
+    "down": "shadowlamp:block/shadow_lamp_side"
+  }
+}

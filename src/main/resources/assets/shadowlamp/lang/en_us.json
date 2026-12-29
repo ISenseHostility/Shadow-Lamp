@@ -1,0 +1,5 @@
+{
+  "block.shadowlamp.shadow_lamp": "Shadow Lamp",
+  "block.shadowlamp.shadow": "Shadow",
+  "block.shadowlamp.shadow_lamp.nothing_lit": "The lamp has no wall in reach"
+}

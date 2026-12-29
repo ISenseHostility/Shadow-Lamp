@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "redstone",
+  "ingredients": [
+    "minecraft:redstone_lamp",
+    "minecraft:ender_pearl",
+    "minecraft:glass"
+  ],
+  "result": {
+    "id": "shadowlamp:shadow_lamp"
+  }
+}

@@ -1,0 +1,29 @@
+{
+	"schemaVersion": 1,
+	"id": "shadowlamp",
+	"version": "${version}",
+	"name": "Shadow Lamp",
+	"description": "Shadows are holes. Shine the lamp at a wall, step into the light, and walk through your own shadow.",
+	"authors": [
+		"ISenseHostility"
+	],
+	"contact": {
+		"homepage": "https://github.com/ISenseHostility/Shadow-Lamp",
+		"sources": "https://github.com/ISenseHostility/Shadow-Lamp",
+		"issues": "https://github.com/ISenseHostility/Shadow-Lamp/issues"
+	},
+	"license": "MIT",
+	"icon": "shadowlamp_logo.png",
+	"environment": "*",
+	"entrypoints": {
+		"main": [
+			"io.github.isensehostility.shadowlamp.FabricEntry"
+		]
+	},
+	"depends": {
+		"fabricloader": ">=0.18.4",
+		"minecraft": ">=26.1 <26.5-",
+		"java": ">=25",
+		"fabric-api": "*"
+	}
+}

@@ -1,0 +1,58 @@
+[
+	{
+		"line": "1.20.1",
+		"loader": "fabric",
+		"loaders": ["Fabric"],
+		"minecraft": ["1.20.1"],
+		"java": 17
+	},
+	{
+		"line": "1.20.1",
+		"loader": "forge",
+		"loaders": ["Forge", "NeoForge"],
+		"minecraft": ["1.20.1"],
+		"java": 17
+	},
+	{
+		"line": "1.21.1",
+		"loader": "fabric",
+		"loaders": ["Fabric"],
+		"minecraft": ["1.21.1"],
+		"java": 21
+	},
+	{
+		"line": "1.21.1",
+		"loader": "forge",
+		"loaders": ["Forge"],
+		"minecraft": ["1.21.1"],
+		"java": 21
+	},
+	{
+		"line": "1.21.1",
+		"loader": "neoforge",
+		"loaders": ["NeoForge"],
+		"minecraft": ["1.21.1"],
+		"java": 21
+	},
+	{
+		"line": "26.x",
+		"loader": "fabric",
+		"loaders": ["Fabric"],
+		"minecraft": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"],
+		"java": 25
+	},
+	{
+		"line": "26.x",
+		"loader": "forge",
+		"loaders": ["Forge"],
+		"minecraft": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"],
+		"java": 25
+	},
+	{
+		"line": "26.x",
+		"loader": "neoforge",
+		"loaders": ["NeoForge"],
+		"minecraft": ["26.1", "26.1.1", "26.1.2", "26.2", "26.3", "26.4", "26.4.1"],
+		"java": 25
+	}
+]

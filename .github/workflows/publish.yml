@@ -1,0 +1,53 @@
+name: Publish to CurseForge
+
+# Started by hand: Actions > Publish to CurseForge > Run workflow.
+# Needs the secret CURSEFORGE_TOKEN and the variable CURSEFORGE_PROJECT_ID (Settings > Secrets and variables > Actions).
+on:
+  workflow_dispatch:
+    inputs:
+      release-type:
+        description: Release type
+        type: choice
+        options: [release, beta, alpha]
+        default: release
+      changelog:
+        description: 'What is new (Markdown, \n for a new line)'
+        type: string
+        default: ''
+      only:
+        description: 'Only these jars, for example "fabric-1.20.1 forge-26.x" (empty: all)'
+        type: string
+        default: ''
+      dry-run:
+        description: Only show what would be uploaded
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency: publish
+
+jobs:
+  build:
+    uses: ./.github/workflows/build.yml
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: jars
+          path: dist
+      - name: Upload
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+          CURSEFORGE_PROJECT_ID: ${{ vars.CURSEFORGE_PROJECT_ID }}
+          RELEASE_TYPE: ${{ inputs.release-type }}
+          CHANGELOG: ${{ inputs.changelog }}
+          ONLY: ${{ inputs.only }}
+          DRY_RUN: ${{ inputs.dry-run && '--dry-run' || '' }}
+        run: python3 scripts/publish.py --type "$RELEASE_TYPE" --changelog="$CHANGELOG" --only="$ONLY" $DRY_RUN

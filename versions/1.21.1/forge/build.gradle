@@ -1,0 +1,32 @@
+plugins {
+	id 'java'
+	id 'net.minecraftforge.gradle'
+}
+
+apply from: rootProject.file('gradle/mod.gradle')
+
+// Forge only finds a mod in development if its classes and resources are in the same folder.
+sourceSets.configureEach {
+	def folder = layout.buildDirectory.dir("merged/$name")
+	output.resourcesDir = folder
+	java.destinationDirectory = folder
+}
+
+minecraft {
+	mappings channel: 'official', version: '1.21.1'
+
+	runs {
+		register('client')
+		register('server')
+	}
+}
+
+repositories {
+	minecraft.mavenizer(it)
+	maven fg.forgeMaven
+	maven fg.minecraftLibsMaven
+}
+
+dependencies {
+	implementation minecraft.dependency("net.minecraftforge:forge:${forge_1_21_1}")
+}

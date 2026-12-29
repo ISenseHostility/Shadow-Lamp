@@ -1,0 +1,23 @@
+plugins {
+	id 'java'
+	id 'net.neoforged.moddev'
+}
+
+apply from: rootProject.file('gradle/mod.gradle')
+
+neoForge {
+	version = neoforge_1_21_1
+	runs {
+		client {
+			client()
+		}
+		server {
+			server()
+		}
+	}
+	mods {
+		shadowlamp {
+			sourceSet sourceSets.main
+		}
+	}
+}

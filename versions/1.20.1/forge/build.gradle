@@ -1,0 +1,23 @@
+plugins {
+	id 'java'
+	id 'net.neoforged.moddev.legacyforge'
+}
+
+apply from: rootProject.file('gradle/mod.gradle')
+
+legacyForge {
+	version = forge_1_20_1
+	runs {
+		client {
+			client()
+		}
+		server {
+			server()
+		}
+	}
+	mods {
+		shadowlamp {
+			sourceSet sourceSets.main
+		}
+	}
+}

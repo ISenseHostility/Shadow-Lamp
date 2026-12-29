@@ -1,0 +1,75 @@
+package io.github.isensehostility.shadowlamp;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+/** The handful of calls that are spelled differently in this Minecraft version. */
+final class Compat {
+	private static final int SILENT = Block.UPDATE_CLIENTS | Block.UPDATE_KNOWN_SHAPE;
+
+	private Compat() {
+	}
+
+	@SuppressWarnings("removal")
+	static ResourceLocation id(String path) {
+		return new ResourceLocation(ModContent.MOD_ID, path);
+	}
+
+	/** Breaks and sounds like a redstone lamp. */
+	static BlockBehaviour.Properties lampProperties(String name) {
+		return BlockBehaviour.Properties.copy(Blocks.REDSTONE_LAMP)
+			.mapColor(MapColor.COLOR_PURPLE);
+	}
+
+	static BlockBehaviour.Properties shadowProperties(String name) {
+		return BlockBehaviour.Properties.of()
+			.mapColor(MapColor.COLOR_BLACK)
+			.strength(-1.0F, 3600000.0F)
+			.noCollission()
+			.noLootTable()
+			// Paintings and the like must still count the wall as a wall while it is open.
+			.forceSolidOn();
+	}
+
+	static Item.Properties itemProperties(String name) {
+		return new Item.Properties();
+	}
+
+	/** Boats and minecarts. */
+	static boolean isVehicle(Entity entity) {
+		return entity instanceof Boat || entity instanceof AbstractMinecart;
+	}
+
+	static VoxelShape occlusionShape(Level level, BlockPos pos, BlockState state) {
+		return state.getOcclusionShape(level, pos);
+	}
+
+	/** Swaps a block without its neighbors noticing, so torches stay on and sand doesn't fall. */
+	static void swapSilently(Level level, BlockPos pos, BlockState state) {
+		level.setBlock(pos, state, SILENT);
+		// Sand and gravel plan to fall as soon as they are placed. Nothing around them changed, so call that off.
+		if (level instanceof ServerLevel serverLevel) {
+			serverLevel.getBlockTicks().clearArea(new BoundingBox(pos));
+		}
+	}
+
+	/** Shows a line of text above the hotbar. */
+	static void showOverlay(Player player, Component message) {
+		player.displayClientMessage(message, true);
+	}
+}

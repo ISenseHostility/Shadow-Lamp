@@ -242,6 +242,12 @@ class Tests:
         self.expect('the lamp still remembers its wall', self.is_block(10, 100, 8, SHADOW))
 
 
+def complaints(log, work):
+    """Lines where something went wrong with the mod. Paths don't count: the project's own folder is named after it."""
+    lines = (line.replace(str(work.resolve()), '').replace(str(ROOT), '') for line in log)
+    return [line for line in lines if 'shadow' in line.lower() and TROUBLE.search(line)]
+
+
 def free_port():
     with socket.socket() as s:
         s.bind(('127.0.0.1', 0))
@@ -297,7 +303,7 @@ def main():
             server.stop()
         log += server.lines
     (work / 'smoke.log').write_text('\n'.join(log))
-    trouble = [line for line in log if 'shadow' in line.lower() and TROUBLE.search(line)]
+    trouble = complaints(log, work)
     tests.report('no complaints about the mod in the log', not trouble)
     for line in trouble[:8]:
         print('      ' + line[:220])

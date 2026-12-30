@@ -65,7 +65,8 @@ And this is what it looks like in the game:
 | **Never opens** | Obsidian, crying obsidian, reinforced deepslate, bedrock, and anything with contents, such as chests and furnaces |
 
 - Only surfaces that face the lamp open, so a lamp aimed at a wall won't open the floor in front of it.
-- A hole never closes while someone is standing in it.
+- A hole never closes while someone is standing in it. If you log out inside one, you come back next to it.
+- What is attached to a wall or stands on a floor stays there while the block behind it is a hole: torches, rails, redstone, flowers.
 - If the lamp is switched off or broken, every hole closes and the same blocks come back.
 
 Data packs can protect more blocks with the block tag `shadowlamp:shadow_proof`.
@@ -132,6 +133,18 @@ A real server of any supported version, with the finished jar in its `mods` fold
 
 ```bash
 python3 scripts/smoke_test.py neoforge 1.21.1
+```
+
+The same, but with a world from an older release, whose jars are in the folder you name:
+
+```bash
+python3 scripts/smoke_test.py neoforge 1.21.1 --upgrade-from old-jars
+```
+
+The real game on a real server, played with the mouse and keyboard, also on a slow connection. With two players, one of them logs out inside a hole. Needs Linux with Xvfb, xdotool and ImageMagick:
+
+```bash
+python3 scripts/client_test.py neoforge 1.21.1 --players 2
 ```
 
 </details>

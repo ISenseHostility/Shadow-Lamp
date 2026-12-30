@@ -40,6 +40,8 @@ final class Compat {
 			.strength(-1.0F, 3600000.0F)
 			.noCollission()
 			.noLootTable()
+			// Full support for a torch is no floor for a mob.
+			.isValidSpawn((state, level, pos, type) -> false)
 			// Paintings and the like must still count the wall as a wall while it is open.
 			.forceSolidOn();
 	}

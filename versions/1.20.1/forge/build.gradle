@@ -21,3 +21,23 @@ legacyForge {
 		}
 	}
 }
+
+// This version still runs with other names for Minecraft's methods. The refmap has them.
+mixin {
+	add sourceSets.main, 'shadowlamp.refmap.json'
+	config 'shadowlamp.mixins.json'
+}
+
+dependencies {
+	annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
+}
+
+processResources {
+	filesMatching('shadowlamp.mixins.json') {
+		filter { it.replace('"required": true,', '"required": true,\n\t"refmap": "shadowlamp.refmap.json",') }
+	}
+}
+
+jar {
+	manifest.attributes 'MixinConfigs': 'shadowlamp.mixins.json'
+}

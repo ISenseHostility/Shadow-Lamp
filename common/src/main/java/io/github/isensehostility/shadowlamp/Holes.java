@@ -1,0 +1,120 @@
+package io.github.isensehostility.shadowlamp;
+
+import java.lang.reflect.InvocationHandler;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
+import java.util.List;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+
+/** What the game has to know about holes, and doesn't ask them. The mixins do that. */
+public final class Holes {
+	/** The furthest someone is moved to get out of a hole, and in what steps. */
+	private static final double WAY_OUT = 3.0;
+	private static final double STEP = 0.0625;
+	/** Standing against a block is not the same as being in it. */
+	private static final double TOUCHING = 1.0E-5;
+
+	private Holes() {
+	}
+
+	/** Whether a block that seems to have lost its hold is only next to a hole, and still fits on the real wall. */
+	public static boolean holdsOn(BlockState state, Level level, BlockPos pos) {
+		for (Direction side : Direction.values()) {
+			BlockPos neighbor = pos.relative(side);
+			if (level.isLoaded(neighbor) && level.getBlockState(neighbor).is(ModContent.shadow)) {
+				// The game on the player's side doesn't know what a hole is hiding. The server decides.
+				return level.isClientSide() || state.canSurvive(withoutHoles(level), pos);
+			}
+		}
+		return false;
+	}
+
+	/** The same level, but every hole looks like the block it hides. Read-only, for a single question. */
+	private static LevelReader withoutHoles(Level level) {
+		InvocationHandler handler = (view, method, arguments) -> {
+			// Methods have other names on some loaders, so go by what they take and return.
+			if (method.getParameterCount() == 1 && method.getParameterTypes()[0] == BlockPos.class) {
+				if (method.getReturnType() == BlockState.class) {
+					return ShadowRules.solidState(level, (BlockPos) arguments[0]);
+				}
+				if (method.getReturnType() == FluidState.class) {
+					return ShadowRules.solidState(level, (BlockPos) arguments[0]).getFluidState();
+				}
+			}
+			try {
+				// Default methods build on the ones above, so they have to go through this view as well.
+				return method.isDefault() ? InvocationHandler.invokeDefault(view, method, arguments) : method.invoke(level, arguments);
+			} catch (InvocationTargetException exception) {
+				throw exception.getCause();
+			}
+		};
+		return (LevelReader) Proxy.newProxyInstance(LevelReader.class.getClassLoader(), new Class<?>[] {LevelReader.class}, handler);
+	}
+
+	/** Whether the ground that a tree here would stand on has a hole in it. Trunks are up to two blocks wide. */
+	public static boolean areUnder(Level level, BlockPos pos) {
+		for (BlockPos ground : BlockPos.betweenClosed(pos.offset(-1, -1, -1), pos.offset(1, -1, 1))) {
+			if (level.getBlockState(ground).is(ModContent.shadow)) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Puts a player who is about to log out next to the hole they are in, along with whatever they ride. With nobody in
+	 * it the hole closes, and they would come back inside the wall.
+	 */
+	public static void leave(ServerPlayer player) {
+		Entity ride = player.getRootVehicle();
+		// A boat with someone else in it stays behind.
+		List<Entity> group = ride.hasExactlyOnePlayerPassenger() ? ride.getPassengersAndSelf().toList() : List.of(player);
+		Level level = player.level();
+		if (!ShadowRules.castsShadow(player) || group.stream().noneMatch(entity -> isInHole(level, room(entity)))) {
+			return;
+		}
+		for (double distance = STEP; distance <= WAY_OUT; distance += STEP) {
+			for (Direction side : new Direction[] {Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST, Direction.UP, Direction.DOWN}) {
+				Vec3 step = new Vec3(side.getStepX(), side.getStepY(), side.getStepZ()).scale(distance);
+				if (group.stream().allMatch(entity -> isFree(level, entity, step))) {
+					for (Entity entity : group) {
+						entity.setPos(entity.position().add(step));
+					}
+					return;
+				}
+			}
+		}
+	}
+
+	private static boolean isFree(Level level, Entity entity, Vec3 step) {
+		AABB box = room(entity).move(step).deflate(TOUCHING);
+		return !isInHole(level, box) && level.noCollision(entity, box);
+	}
+
+	/** The space someone needs. In a boat your legs hang through the bottom and into the ground, and that is fine. */
+	private static AABB room(Entity entity) {
+		AABB box = entity.getBoundingBox();
+		double bottom = Math.max(box.minY, entity.getRootVehicle().getBoundingBox().minY);
+		return new AABB(box.minX, bottom, box.minZ, box.maxX, Math.max(box.maxY, bottom), box.maxZ);
+	}
+
+	private static boolean isInHole(Level level, AABB box) {
+		AABB inside = box.deflate(TOUCHING);
+		for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(inside.minX, inside.minY, inside.minZ), BlockPos.containing(inside.maxX, inside.maxY, inside.maxZ))) {
+			if (level.getBlockState(pos).is(ModContent.shadow)) {
+				return true;
+			}
+		}
+		return false;
+	}
+}

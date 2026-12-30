@@ -24,6 +24,12 @@ public class ShadowBlock extends ModBlock {
 		return Shapes.empty();
 	}
 
+	/** Still a wall to whatever is attached to it: rails, redstone and doors keep standing. */
+	@Override
+	public VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos pos) {
+		return Shapes.block();
+	}
+
 	@Override
 	public boolean skipRendering(BlockState state, BlockState neighbor, Direction direction) {
 		return neighbor.is(this) || super.skipRendering(state, neighbor, direction);

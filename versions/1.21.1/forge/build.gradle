@@ -16,6 +16,9 @@ minecraft {
 	mappings channel: 'official', version: '1.21.1'
 
 	runs {
+		configureEach {
+			args '--mixin.config', 'shadowlamp.mixins.json'
+		}
 		register('client')
 		register('server')
 	}
@@ -29,4 +32,8 @@ repositories {
 
 dependencies {
 	implementation minecraft.dependency("net.minecraftforge:forge:${forge_1_21_1}")
+}
+
+jar {
+	manifest.attributes 'MixinConfigs': 'shadowlamp.mixins.json'
 }

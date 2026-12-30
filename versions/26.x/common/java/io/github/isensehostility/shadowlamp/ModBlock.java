@@ -1,5 +1,6 @@
 package io.github.isensehostility.shadowlamp;
 
+import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
@@ -41,5 +42,10 @@ abstract class ModBlock extends BaseEntityBlock {
 	@Override
 	public int getLightDampening(BlockState state) {
 		return this.blocksAllLight() ? 15 : super.getLightDampening(state);
+	}
+
+	/** Minecraft asks for this up to 26.2 and no longer has it after that, so it can't be marked as an override. */
+	protected MapCodec<? extends BaseEntityBlock> codec() {
+		return MapCodec.unit(this);
 	}
 }

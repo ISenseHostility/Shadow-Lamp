@@ -33,6 +33,10 @@ processResources {
 	filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
 		expand version: project.version
 	}
+	inputs.property 'java', target.java
+	filesMatching('shadowlamp.mixins.json') {
+		expand java: target.java
+	}
 	from rootProject.file('LICENSE')
 	from(rootProject.file('branding/logo.png')) {
 		rename { 'shadowlamp_logo.png' }

@@ -15,6 +15,9 @@ sourceSets.configureEach {
 minecraft {
 
 	runs {
+		configureEach {
+			args '--mixin.config', 'shadowlamp.mixins.json'
+		}
 		register('client')
 		register('server')
 	}
@@ -28,4 +31,8 @@ repositories {
 
 dependencies {
 	implementation minecraft.dependency("net.minecraftforge:forge:${forge_26}")
+}
+
+jar {
+	manifest.attributes 'MixinConfigs': 'shadowlamp.mixins.json'
 }

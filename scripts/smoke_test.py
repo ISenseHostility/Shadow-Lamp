@@ -175,6 +175,61 @@ class Tests:
     def hero(self, x, tag, extra='NoAI:1b,NoGravity:1b,'):
         self.server.run(f'summon zombie {x} 100 8.5 {{{extra}Silent:1b,Invulnerable:1b,PersistenceRequired:1b,Tags:["{tag}"]}}')
 
+    # What is put on the floor or the wall, and the block it needs there.
+    ON_FLOOR = (
+        (('redstone_wire', 'stone'), ('rail[shape=north_south]', 'stone'), ('poppy', 'grass_block'), ('oak_sapling', 'dirt'), ('oak_door[half=lower]', 'stone'),
+         ('lever[face=floor]', 'stone'), ('torch', 'stone'), ('stone_button[face=floor]', 'stone'), ('nether_sprouts', 'crimson_nylium')),
+        (('redstone_torch', 'stone'), ('powered_rail[shape=north_south]', 'stone'), ('brown_mushroom', 'podzol'), ('stone_pressure_plate', 'stone'),
+         ('dead_bush', 'sand'), ('sunflower[half=lower]', 'grass_block'), ('dandelion', 'dirt'), ('activator_rail[shape=north_south]', 'stone'), ('oak_sign', 'stone')))
+    # These cover their block well enough to keep the light off it, so it doesn't open.
+    COVERS = ('repeater', 'comparator', 'snow[layers=1]', 'white_carpet')
+    ON_WALL = (('wall_torch[facing=east]', 'stone'), ('redstone_wall_torch[facing=east]', 'stone'), ('lever[face=wall,facing=east]', 'stone'),
+               ('stone_button[face=wall,facing=east]', 'stone'), ('ladder[facing=east]', 'stone'), ('vine[west=true]', 'stone'),
+               ('tripwire_hook[facing=east]', 'stone'), ('oak_wall_sign[facing=east]', 'stone'), ('cocoa[facing=west]', 'jungle_log[axis=y]'))
+
+    def attached(self, where, things, spots, behind, plate):
+        """Opens the wall behind nine things, then changes a block next to each of them."""
+        s = self.server
+        for (thing, block), (x, y, z) in zip(things, spots):
+            dx, dy = behind
+            s.run(f'setblock {x + dx} {y + dy} {z} {block}', f'setblock {x} {y} {z} {thing}')
+            if 'half=lower' in thing:
+                s.run(f'setblock {x} {y + 1} {z} {thing.replace("lower", "upper")}')
+        s.run(f'setblock {plate[0]} {LAMP}[facing={"down" if where == "floor" else "east"},lit=true]')
+        time.sleep(0.5)
+        s.run(f'fill {plate[1]} stone')
+        dx, dy = behind
+        holes = [self.is_block(x + dx, y + dy, z, SHADOW) for x, y, z in spots]
+        self.expect(f'the {where} opens behind nine things', *holes)
+        for _, (x, y, z) in zip(things, spots):
+            s.run(f'setblock {x} {y} {z + 1} glass', f'setblock {x} {y} {z + 1} air')
+        still = {thing: self.is_block(x, y, z, thing.split('[')[0]) for (thing, _), (x, y, z) in zip(things, spots)}
+        time.sleep(0.3)
+        gone = [thing for thing, condition in still.items() if not s.check(condition)]
+        self.report(f'they stay on the {where} if something next to them changes{": lost " + ", ".join(gone) if gone else ""}', not gone and all(map(s.check, holes)))
+        s.run(f'fill {plate[1]} air')
+        self.expect('  and the blocks behind them come back', *(self.is_block(x + dx, y + dy, z, block) for (_, block), (x, y, z) in zip(things, spots)))
+        x, y, z = spots[0]
+        s.run(f'setblock {x + dx} {y + dy} {z} air')
+        self.expect('  and one still breaks off without its block', self.is_block(x, y, z, 'air'))
+        s.run('kill @e[type=item]')
+
+    def things_stay(self):
+        s = self.server
+        s.run('kill @e[tag=cow]')
+        for things in self.ON_FLOOR:
+            s.run('fill 18 100 2 30 110 14 air', 'fill 18 103 2 30 104 14 stone')
+            self.attached('floor', things, [(x, 105, z) for x in (22, 24, 26) for z in (6, 8, 10)], (0, -1), ('24 109 8', '23 107 7 25 107 9'))
+        s.run('fill 18 105 2 30 110 14 air', *(f'setblock {22 + i} 105 8 {thing}' for i, thing in enumerate(self.COVERS)), f'setblock 24 109 8 {LAMP}[facing=down,lit=true]')
+        time.sleep(0.5)
+        s.run('fill 23 107 7 25 107 9 stone')
+        self.expect('the floor opens around repeaters and carpets', self.is_block(23, 104, 10, SHADOW))
+        s.run(*(f'setblock {22 + i} 105 {z} {block}' for i in range(4) for z in (7, 9) for block in ('glass', 'air')))
+        self.stays('and they stay as well', *(self.is_block(22 + i, 105, 8, thing.split('[')[0]) for i, thing in enumerate(self.COVERS)))
+        s.run('fill 18 100 2 30 110 14 air', 'fill 24 100 2 24 110 14 stone')
+        self.attached('wall', self.ON_WALL, [(25, y, z) for y in (102, 104, 106) for z in (6, 8, 10)], (-1, 0), ('19 104 8', '21 103 7 21 105 9'))
+        s.run('fill 18 100 2 30 110 14 air')
+
     def first_run(self):
         s = self.server
         open_low, open_high = self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW)
@@ -229,6 +284,8 @@ class Tests:
             grid = ','.join(f'{{Slot:{i}b,id:"minecraft:{item}",count:1}}' for i, item in enumerate(('redstone_lamp', 'ender_pearl', 'glass')))
             s.run('kill @e[type=item]', f'setblock 34 101 20 crafter[orientation=down_south]{{Items:[{grid}]}}', 'setblock 35 101 20 redstone_block')
             self.expect('a crafter can make it', f'if entity @e[type=item,nbt={{Item:{{id:"{LAMP}"}}}}]')
+
+        self.things_stay()
 
         # Leave a hole open for the restart.
         self.build_room()

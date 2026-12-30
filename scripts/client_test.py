@@ -431,7 +431,23 @@ class Play(smoke_test.Tests):
         self.report('holding the left button breaks the lamp', broken)
         self.stand(player, 4.5, 8.5, 90)
         self.report('and you get it back', self.until(lambda: self.has(player, LAMP) == 1, 10))
+        self.tree(player)
         self.creative(player)
+
+    def tree(self, player):
+        """Older versions only let things grow near a player, so this can't be checked on an empty server."""
+        s, rules = self.server, ('randomTickSpeed', 'minecraft:random_tick_speed')
+        s.run('fill 24 100 16 40 112 32 air', 'setblock 32 99 24 podzol', 'setblock 32 100 24 oak_sapling[stage=1]', f'setblock 32 112 24 {LAMP}[facing=down,lit=true]')
+        time.sleep(0.5)
+        s.run('setblock 32 110 24 stone')
+        self.stand(player, 26.5, 24.5, -90)
+        player.picture('sapling')
+        self.expect('the ground under a sapling opens', self.is_block(32, 99, 24, SHADOW))
+        s.run(*(f'gamerule {rule} 2000' for rule in rules))
+        self.stays('and the sapling waits', self.is_block(32, 100, 24, 'oak_sapling'), self.is_block(32, 99, 24, SHADOW), seconds=5)
+        s.run('setblock 32 112 24 air', 'setblock 32 110 24 air')
+        self.expect('until the ground is back, and then it grows', self.is_block(32, 100, 24, 'oak_log'), self.is_block(32, 99, 24, 'podzol'), seconds=30)
+        s.run(*(f'gamerule {rule} 3' for rule in rules), 'fill 24 100 16 40 112 32 air')
 
     def creative(self, player):
         s = self.server

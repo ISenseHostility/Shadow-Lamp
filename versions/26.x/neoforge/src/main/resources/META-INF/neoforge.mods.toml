@@ -12,6 +12,9 @@ iconFile="shadowlamp_logo.png"
 authors="ISenseHostility"
 description='''Shadows are holes. Shine the lamp at a wall, step into the light, and walk through your own shadow.'''
 
+[[mixins]]
+config="shadowlamp.mixins.json"
+
 [[dependencies.shadowlamp]]
 modId="neoforge"
 type="required"

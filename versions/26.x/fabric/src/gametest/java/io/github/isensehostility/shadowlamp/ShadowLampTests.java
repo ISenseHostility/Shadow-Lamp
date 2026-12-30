@@ -3,11 +3,14 @@ package io.github.isensehostility.shadowlamp;
 import java.util.ArrayList;
 import java.util.List;
 
+import com.google.gson.JsonObject;
+import com.mojang.serialization.JsonOps;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityTypes;
 import net.minecraft.world.entity.decoration.painting.Painting;
@@ -20,6 +23,7 @@ import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
+import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
@@ -315,6 +319,155 @@ public class ShadowLampTests {
 		var saved = level.getBlockEntity(at).saveWithFullMetadata(level.registryAccess());
 		level.removeBlockEntity(at);
 		level.setBlockEntity(BlockEntity.loadStatic(at, level.getBlockState(at), saved, level.registryAccess()));
+	}
+
+	/** Lamps take turns to look for new blocks, but each one still has to notice them just as fast. */
+	@GameTest(maxTicks = 60)
+	public void aBlockInTheLightWorksWithinFiveTicks(GameTestHelper test) {
+		room(test, Blocks.STONE);
+		flip(test);
+		for (int i = 0; i < 4; i++) {
+			// Every place in the four ticks between two looks.
+			int start = 5 + i * 11;
+			test.runAfterDelay(start, () -> test.setBlock(3, 3, 3, Blocks.GOLD_BLOCK));
+			test.runAfterDelay(start + 5, () -> {
+				assertHoles(test, true);
+				test.setBlock(3, 3, 3, Blocks.AIR);
+			});
+		}
+		test.runAfterDelay(55, test::succeed);
+	}
+
+	@GameTest
+	public void thingsOnAHoleStay(GameTestHelper test) {
+		floorTrap(test, Blocks.GRASS_BLOCK);
+		test.setBlock(3, 4, 3, Blocks.POPPY);
+		test.setBlock(4, 4, 3, Blocks.REDSTONE_WIRE);
+		test.setBlock(3, 4, 4, Blocks.RAIL);
+		test.setBlock(3, 6, 3, Blocks.GOLD_BLOCK);
+		test.runAfterDelay(8, () -> {
+			for (BlockPos pos : List.of(new BlockPos(3, 3, 3), new BlockPos(4, 3, 3), new BlockPos(3, 3, 4))) {
+				test.assertBlockPresent(ModContent.shadow, pos);
+			}
+			test.setBlock(4, 4, 4, Blocks.GLASS);
+			test.setBlock(2, 4, 3, Blocks.GLASS);
+			test.assertBlockPresent(Blocks.POPPY, 3, 4, 3);
+			test.assertBlockPresent(Blocks.REDSTONE_WIRE, 4, 4, 3);
+			test.assertBlockPresent(Blocks.RAIL, 3, 4, 4);
+			// The hole isn't soil for everything: a cactus could never stand on grass.
+			test.assertFalse(Blocks.CACTUS.defaultBlockState().canSurvive(test.getLevel(), test.absolutePos(new BlockPos(3, 4, 3))), "a hole in grass can't hold a cactus");
+			test.succeed();
+		});
+	}
+
+	@GameTest
+	public void aSaplingWaitsForItsGround(GameTestHelper test) {
+		floorTrap(test, Blocks.PODZOL);
+		BlockPos sapling = new BlockPos(3, 4, 3);
+		test.setBlock(sapling, Blocks.OAK_SAPLING);
+		test.setBlock(3, 6, 3, Blocks.GOLD_BLOCK);
+		test.runAfterDelay(8, () -> {
+			test.assertBlockPresent(ModContent.shadow, 3, 3, 3);
+			grow(test, sapling);
+			test.assertBlockState(sapling, Blocks.OAK_SAPLING.defaultBlockState());
+			test.setBlock(3, 6, 3, Blocks.AIR);
+		});
+		test.runAfterDelay(18, () -> {
+			test.assertBlockPresent(Blocks.PODZOL, 3, 3, 3);
+			grow(test, sapling);
+			test.assertBlockState(sapling, Blocks.OAK_SAPLING.defaultBlockState().setValue(SaplingBlock.STAGE, 1));
+			test.succeed();
+		});
+	}
+
+	private static void grow(GameTestHelper test, BlockPos sapling) {
+		BlockPos pos = test.absolutePos(sapling);
+		((SaplingBlock) Blocks.OAK_SAPLING).advanceTree(test.getLevel(), pos, test.getLevel().getBlockState(pos), test.getLevel().getRandom());
+	}
+
+	/** A floor at 3 with a pit under it, and a lamp above it that is on. */
+	private static void floorTrap(GameTestHelper test, Block floor) {
+		for (int x = 0; x < 8; x++) {
+			for (int z = 0; z < 8; z++) {
+				test.setBlock(x, 0, z, Blocks.OBSIDIAN);
+				test.setBlock(x, 3, z, floor);
+			}
+		}
+		BlockPos ceilingLamp = new BlockPos(3, 7, 3);
+		test.setBlock(ceilingLamp, lamp(Direction.DOWN));
+		test.useBlock(ceilingLamp, test.makeMockPlayer(GameType.CREATIVE));
+	}
+
+	@GameTest
+	public void loggingOutInAWallPutsYouNextToIt(GameTestHelper test) {
+		room(test, Blocks.STONE);
+		for (int x = 0; x < 8; x++) {
+			for (int y = 2; y < 8; y++) {
+				test.setBlock(x, y, WALL_Z + 1, Blocks.AIR);
+			}
+		}
+		flip(test);
+		logOutInside(test, new Vec3(3.5, 2, 4.0), new Vec3(3.5, 2, WALL_Z + 0.7), false, new Vec3(3.5, 2, WALL_Z + 1.3));
+	}
+
+	@GameTest
+	public void loggingOutInABoatTakesItAlong(GameTestHelper test) {
+		room(test, Blocks.STONE);
+		for (int x = 0; x < 8; x++) {
+			for (int y = 2; y < 8; y++) {
+				test.setBlock(x, y, WALL_Z + 1, Blocks.AIR);
+			}
+		}
+		flip(test);
+		logOutInside(test, new Vec3(3.5, 2, 4.0), new Vec3(3.5, 2, WALL_Z + 0.7), true, new Vec3(3.5, 2, WALL_Z + 1.6875));
+	}
+
+	@GameTest
+	public void loggingOutInAFloorPutsYouAboveOrBelow(GameTestHelper test) {
+		floorTrap(test, Blocks.STONE);
+		logOutInside(test, new Vec3(3.5, 4, 3.5), new Vec3(3.5, 3.5, 3.5), false, new Vec3(3.5, 4, 3.5));
+	}
+
+	private static void logOutInside(GameTestHelper test, Vec3 opensIt, Vec3 inside, boolean boat, Vec3 expected) {
+		ServerPlayer player = test.makeMockServerPlayerInLevel();
+		player.setGameMode(GameType.SURVIVAL);
+		player.setNoGravity(true);
+		move(test, player, opensIt);
+		test.runAfterDelay(3, () -> {
+			assertHoles(test, true);
+			move(test, player, inside);
+			if (boat) {
+				Entity ride = test.spawn(EntityTypes.OAK_BOAT, inside);
+				ride.setNoGravity(true);
+				test.assertTrue(player.startRiding(ride, true, false), "the player can't get into the boat");
+			}
+			Entity mover = player.getRootVehicle();
+			test.getLevel().getServer().getPlayerList().remove(player);
+			Vec3 found = test.relativeVec(mover.position());
+			test.assertTrue(found.distanceTo(expected) < 0.08, "expected to be at " + expected + ", but was put at " + found);
+			for (BlockPos hole : holes(test)) {
+				test.assertFalse(mover.getBoundingBox().intersects(new AABB(test.absolutePos(hole))), "still in a hole");
+			}
+		});
+		test.runAfterDelay(15, () -> {
+			assertHoles(test, false);
+			test.succeed();
+		});
+	}
+
+	private static void move(GameTestHelper test, Entity entity, Vec3 to) {
+		Vec3 spot = test.absoluteVec(to);
+		entity.teleportTo(spot.x, spot.y, spot.z);
+	}
+
+	/** Minecraft and other mods save blocks through this, up to 26.2. */
+	@GameTest
+	public void blocksCanDescribeThemselves(GameTestHelper test) {
+		for (Block block : List.of(ModContent.shadowLamp, ModContent.shadow)) {
+			var codec = ((ModBlock) block).codec().codec();
+			test.assertTrue(codec.parse(JsonOps.INSTANCE, new JsonObject()).getOrThrow() == block, "the codec of " + block + " makes another block");
+		}
+		test.succeed();
 	}
 
 	@GameTest

@@ -1,0 +1,14 @@
+{
+	"required": true,
+	"minVersion": "0.8",
+	"package": "io.github.isensehostility.shadowlamp.mixin",
+	"compatibilityLevel": "JAVA_${java}",
+	"mixins": [
+		"BlockStateMixin",
+		"PlayerListMixin",
+		"SaplingMixin"
+	],
+	"injectors": {
+		"defaultRequire": 1
+	}
+}

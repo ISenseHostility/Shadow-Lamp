@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 
+import it.unimi.dsi.fastutil.HashCommon;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
@@ -39,11 +40,13 @@ final class LightBeam {
 	/** No sample is further than this from the center of its face. */
 	private static final double FACE_RADIUS = 0.7;
 
-	/** How often to look for blocks placed or removed in the light, in ticks. */
+	/** How often to look for blocks placed or removed in the light, in ticks. A power of two. */
 	private static final int BLOCK_CHECK_INTERVAL = 4;
 
 	private final Direction facing;
 	private final Vec3 source;
+	/** Which tick of the interval is this lamp's, so that a room full of lamps doesn't look all at once. */
+	private final int blockCheckTick;
 	private final BlockPos[] wall;
 	/** Blocks that already stood in the light when the lamp was switched on. They are part of the scenery. */
 	private final LongSet scenery;
@@ -62,6 +65,7 @@ final class LightBeam {
 	private LightBeam(BlockPos lamp, Direction facing, List<BlockPos> wall, LongSet scenery) {
 		this.facing = facing;
 		this.source = sourceOf(lamp, facing);
+		this.blockCheckTick = (int) (HashCommon.mix(lamp.asLong()) & BLOCK_CHECK_INTERVAL - 1);
 		this.wall = wall.toArray(BlockPos[]::new);
 		this.scenery = scenery;
 		this.centers = new double[this.wall.length * 3];
@@ -154,7 +158,7 @@ final class LightBeam {
 
 	/** Opens every wall block that is in shadow right now. */
 	void castShadows(Level level) {
-		if (!this.blocksChecked || level.getGameTime() % BLOCK_CHECK_INTERVAL == 0) {
+		if (!this.blocksChecked || level.getGameTime() % BLOCK_CHECK_INTERVAL == this.blockCheckTick) {
 			this.checkBlocks(level);
 		}
 		List<AABB> entities = new ArrayList<>();

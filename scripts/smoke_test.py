@@ -3,6 +3,9 @@
 
     python3 scripts/smoke_test.py <fabric|forge|neoforge> <minecraft version> [--loader-version x] [--work folder]
 
+With --upgrade-from <folder>, it makes a world with an older release first (the folder holds its jars, named as in
+dist/), opens it with the jar from dist/, and checks that nothing in it changed.
+
 Installs the server into the work folder (kept for next time), then types vanilla commands into its console. Needs the
 right Java for that Minecraft version, in JAVA_HOME_17_X64 / _21_ / _25_ (as on GitHub's runners) or JAVA_HOME.
 """
@@ -242,6 +245,57 @@ class Tests:
         self.expect('the lamp still remembers its wall', self.is_block(10, 100, 8, SHADOW))
 
 
+class UpgradeTests(Tests):
+    """The first run is on the old jar, the second on the new one."""
+    THINGS = {'the lit lamp': (4, 100, 8), 'the unlit lamp': (4, 100, 20), 'the lamp with a key': (4, 100, 32),
+              'the open hole': (10, 100, 32), 'the lamps in a chest': (2, 100, 2)}
+    before = None
+
+    def saved(self):
+        """Everything the game has stored about each block, as text."""
+        found = {}
+        for what, (x, y, z) in self.THINGS.items():
+            lines = [line for line in self.server.run(f'data get block {x} {y} {z}') if 'block data:' in line]
+            found[what] = lines[0].split('block data:', 1)[1].strip() if lines else None
+        return found
+
+    def first_run(self):
+        s = self.server
+        self.build_room()
+        s.run(
+            'fill 0 99 14 40 99 40 stone', 'fill 0 100 14 40 110 40 air',
+            'fill 10 100 16 10 106 24 stone', f'setblock 4 100 20 {LAMP}[facing=east,lit=false]',
+            'fill 10 100 28 10 106 36 stone', 'setblock 10 100 32 oak_log[axis=x]', f'setblock 4 100 32 {LAMP}[facing=east,lit=true]',
+            'setblock 2 100 2 chest', f'item replace block 2 100 2 container.4 with {LAMP} 5')
+        time.sleep(0.5)
+        s.run('setblock 8 100 32 gold_block')
+        self.expect('a block in the light holds a hole open in the old version', self.is_block(10, 100, 32, SHADOW))
+        self.hero(7.5, 'hero')
+        self.expect('the lit lamp works in the old version', self.is_block(10, 100, 8, SHADOW))
+        s.run('tp @e[tag=hero] 7.5 100 14.5')
+        self.expect('and its wall closes', self.is_block(10, 100, 8, 'oak_log[axis=x]'))
+        s.run('save-all flush')
+        self.before = self.saved()
+        self.report('the old version saved everything', all(self.before.values()))
+
+    def second_run(self):
+        s = self.server
+        lit, unlit, key = (self.is_block(4, 100, z, f'{LAMP}[facing=east,lit={lit},powered=false]') for z, lit in ((8, 'true'), (20, 'false'), (32, 'true')))
+        self.stays('the lamps and the hole are as they were', lit, unlit, key, self.is_block(10, 100, 32, SHADOW), self.is_block(8, 100, 32, 'gold_block'))
+        for what, data in self.saved().items():
+            self.report(f'{what} kept its data', data is not None and data == self.before[what])
+        s.run('setblock 8 100 32 air')
+        self.expect('the hole gives back its block', self.is_block(10, 100, 32, 'oak_log[axis=x]'))
+        s.run('tp @e[tag=hero] 7.5 100 8.5')
+        self.expect('the lit lamp still works', self.is_block(10, 100, 8, SHADOW))
+        s.run('tp @e[tag=hero] 7.5 100 14.5')
+        self.expect('and gives back its blocks', self.is_block(10, 100, 8, 'oak_log[axis=x]'), self.is_block(10, 101, 8, 'sand'))
+        s.run('setblock 4 100 19 redstone_block')
+        time.sleep(0.5)
+        s.run('tp @e[tag=hero] 7.5 100 20.5')
+        self.expect('the unlit lamp can be switched on', self.is_block(10, 100, 20, SHADOW))
+
+
 def complaints(log, work):
     """Lines where something went wrong with the mod. Paths don't count: the project's own folder is named after it."""
     lines = (line.replace(str(work.resolve()), '').replace(str(ROOT), '') for line in log)
@@ -254,44 +308,73 @@ def free_port():
         return s.getsockname()[1]
 
 
+def prepare(loader, minecraft, version, work, folder, properties=()):
+    """Sets up a server with an empty world. Returns the command that starts it, its Java, and its port."""
+    name = {'fabric': 'Fabric', 'forge': 'Forge', 'neoforge': 'NeoForge'}[loader]
+    target = target_for(loader, minecraft)
+    (work / 'mods').mkdir(parents=True, exist_ok=True)
+    java, port = java_home(target['java']), free_port()
+    jar = finished_jar(target, folder)
+    print(f'{name} {minecraft} ({version}) with {jar.name}', flush=True)
+    command = install(loader, minecraft, version, work, java)
+
+    shutil.rmtree(work / 'world', ignore_errors=True)
+    use_jar(jar, work)
+    if loader == 'fabric':
+        for old in (work / 'mods').glob('fabric-api-*.jar'):
+            if old.name != f'fabric-api-{version}.jar':
+                old.unlink()
+        download(f'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/{version}/fabric-api-{version}.jar', work / 'mods' / f'fabric-api-{version}.jar')
+    # Running this script means agreeing to https://aka.ms/MinecraftEULA for the test server.
+    (work / 'eula.txt').write_text('eula=true\n')
+    (work / 'server.properties').write_text('\n'.join((
+        'level-type=minecraft\\:flat', 'generate-structures=false', 'spawn-monsters=false',
+        'online-mode=false', 'server-ip=127.0.0.1', f'server-port={port}', 'view-distance=4', 'simulation-distance=4',
+        'pause-when-empty-seconds=-1', 'max-tick-time=-1', 'difficulty=normal', *properties, '')))
+    return command, java, port
+
+
+def target_for(loader, minecraft):
+    name = {'fabric': 'Fabric', 'forge': 'Forge', 'neoforge': 'NeoForge'}[loader]
+    return next(t for t in json.loads((ROOT / 'targets.json').read_text()) if minecraft in t['minecraft'] and name in t['loaders'])
+
+
+def server_version(loader, minecraft):
+    return json.loads((ROOT / 'scripts' / 'servers.json').read_text())[loader][minecraft]
+
+
+def finished_jar(target, folder):
+    jars = sorted(folder.glob(f'shadow-lamp-{target["loader"]}-{target["line"]}-*.jar'))
+    if len(jars) != 1:
+        raise SystemExit(f'expected one jar for {target["loader"]} {target["line"]} in {folder}, found {len(jars)}')
+    return jars[0]
+
+
+def use_jar(jar, work):
+    for old in (work / 'mods').glob('shadow-lamp*.jar'):
+        old.unlink()
+    shutil.copy(jar, work / 'mods')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('loader', choices=('fabric', 'forge', 'neoforge'))
     parser.add_argument('minecraft')
     parser.add_argument('--loader-version', help='default: the one in servers.json')
     parser.add_argument('--work', default=str(ROOT / 'build' / 'smoke'))
+    parser.add_argument('--upgrade-from', help='folder with the jars of an older release, to start the world with')
     args = parser.parse_args()
-    name = {'fabric': 'Fabric', 'forge': 'Forge', 'neoforge': 'NeoForge'}[args.loader]
-    target = next(t for t in json.loads((ROOT / 'targets.json').read_text()) if args.minecraft in t['minecraft'] and name in t['loaders'])
-    version = args.loader_version or json.loads((ROOT / 'scripts' / 'servers.json').read_text())[args.loader][args.minecraft]
-    jars = sorted((ROOT / 'dist').glob(f'shadow-lamp-{target["loader"]}-{target["line"]}-*.jar'))
-    if len(jars) != 1:
-        raise SystemExit(f'expected one jar for {target["loader"]} {target["line"]} in dist/, found {len(jars)}')
-
-    work = pathlib.Path(args.work) / f'{args.loader}-{args.minecraft}{"-" + version if args.loader_version else ""}'
-    (work / 'mods').mkdir(parents=True, exist_ok=True)
-    java = java_home(target['java'])
-    print(f'{name} {args.minecraft} ({version}) with {jars[0].name}', flush=True)
-    command = install(args.loader, args.minecraft, version, work, java)
-
-    shutil.rmtree(work / 'world', ignore_errors=True)
-    for old in (work / 'mods').glob('*.jar'):
-        if old.name.startswith('shadow-lamp'):
-            old.unlink()
-    shutil.copy(jars[0], work / 'mods')
-    if args.loader == 'fabric':
-        download(f'https://maven.fabricmc.net/net/fabricmc/fabric-api/fabric-api/{version}/fabric-api-{version}.jar', work / 'mods' / f'fabric-api-{version}.jar')
-    # Running this script means agreeing to https://aka.ms/MinecraftEULA for the test server.
-    (work / 'eula.txt').write_text('eula=true\n')
-    (work / 'server.properties').write_text('\n'.join((
-        'level-type=minecraft\\:flat', 'generate-structures=false', 'spawn-monsters=false',
-        'online-mode=false', 'server-ip=127.0.0.1', f'server-port={free_port()}', 'view-distance=4', 'simulation-distance=4',
-        'pause-when-empty-seconds=-1', 'max-tick-time=-1', 'difficulty=normal', '')))
+    version = args.loader_version or server_version(args.loader, args.minecraft)
+    work = pathlib.Path(args.work) / f'{args.loader}-{args.minecraft}{"-" + version if args.loader_version else ""}{"-upgrade" if args.upgrade_from else ""}'
+    dist = ROOT / 'dist'
+    command, java, _ = prepare(args.loader, args.minecraft, version, work, pathlib.Path(args.upgrade_from) if args.upgrade_from else dist)
 
     log, tests = [], None
     for part in ('first_run', 'second_run'):
+        if args.upgrade_from and part == 'second_run':
+            use_jar(finished_jar(target_for(args.loader, args.minecraft), dist), work)
         server = Server(command, work, java)
-        tests = tests or Tests(server, args.minecraft)
+        tests = tests or (UpgradeTests if args.upgrade_from else Tests)(server, args.minecraft)
         tests.server = server
         try:
             server.wait_for(r'Done \(', 240)
@@ -307,6 +390,7 @@ def main():
     tests.report('no complaints about the mod in the log', not trouble)
     for line in trouble[:8]:
         print('      ' + line[:220])
+    name = {'fabric': 'Fabric', 'forge': 'Forge', 'neoforge': 'NeoForge'}[args.loader]
     print(f'{name} {args.minecraft}: {tests.passed} passed, {len(tests.failed)} failed', flush=True)
     sys.exit(1 if tests.failed else 0)
 

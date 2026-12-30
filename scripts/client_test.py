@@ -437,7 +437,8 @@ class Play(smoke_test.Tests):
     def tree(self, player):
         """Older versions only let things grow near a player, so this can't be checked on an empty server."""
         s, rules = self.server, ('randomTickSpeed', 'minecraft:random_tick_speed')
-        s.run('fill 24 100 16 40 112 32 air', 'setblock 32 99 24 podzol', 'setblock 32 100 24 oak_sapling[stage=1]', f'setblock 32 112 24 {LAMP}[facing=down,lit=true]')
+        # The light reaches the player as well, who would fall through a floor of one block.
+        s.run('fill 20 98 8 44 99 40 stone', 'fill 24 100 16 40 112 32 air', 'setblock 32 99 24 podzol', 'setblock 32 100 24 oak_sapling[stage=1]', f'setblock 32 112 24 {LAMP}[facing=down,lit=true]')
         time.sleep(0.5)
         s.run('setblock 32 110 24 stone')
         self.stand(player, 26.5, 24.5, -90)
@@ -448,6 +449,8 @@ class Play(smoke_test.Tests):
         s.run('setblock 32 112 24 air', 'setblock 32 110 24 air')
         self.expect('until the ground is back, and then it grows', self.is_block(32, 100, 24, 'oak_log'), self.is_block(32, 99, 24, 'podzol'), seconds=30)
         s.run(*(f'gamerule {rule} 3' for rule in rules), 'fill 24 100 16 40 112 32 air')
+        health, height = self.number(f'data get entity {player.name} Health'), self.spot(player, 1)
+        self.report(f'the player is alive and still up here (health {health}, height {height})', bool(health) and height is not None and height > 98)
 
     def creative(self, player):
         s = self.server

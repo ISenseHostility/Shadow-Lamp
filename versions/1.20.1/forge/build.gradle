@@ -32,12 +32,10 @@ dependencies {
 	annotationProcessor 'org.spongepowered:mixin:0.8.5:processor'
 }
 
-processResources {
+jar {
+	manifest.attributes 'MixinConfigs': 'shadowlamp.mixins.json'
+	// Only the finished jar has a refmap. In development the names are already right.
 	filesMatching('shadowlamp.mixins.json') {
 		filter { it.replace('"required": true,', '"required": true,\n\t"refmap": "shadowlamp.refmap.json",') }
 	}
-}
-
-jar {
-	manifest.attributes 'MixinConfigs': 'shadowlamp.mixins.json'
 }

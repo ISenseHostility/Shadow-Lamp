@@ -33,9 +33,11 @@ processResources {
 	filesMatching(['fabric.mod.json', 'META-INF/mods.toml', 'META-INF/neoforge.mods.toml']) {
 		expand version: project.version
 	}
-	inputs.property 'java', target.java
+	// The Mixin that comes with Forge 26.x stops at 21, and refuses a number it doesn't know.
+	def mixinJava = Math.min(target.java, 21)
+	inputs.property 'mixinJava', mixinJava
 	filesMatching('shadowlamp.mixins.json') {
-		expand java: target.java
+		expand java: mixinJava
 	}
 	from rootProject.file('LICENSE')
 	from(rootProject.file('branding/logo.png')) {

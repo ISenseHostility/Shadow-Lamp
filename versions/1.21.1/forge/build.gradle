@@ -11,6 +11,8 @@ sourceSets.configureEach {
 	output.resourcesDir = folder
 	java.destinationDirectory = folder
 }
+// Copying the resources empties that folder, so it has to come first, or the jar ends up without code.
+compileJava.mustRunAfter processResources
 
 minecraft {
 	mappings channel: 'official', version: '1.21.1'

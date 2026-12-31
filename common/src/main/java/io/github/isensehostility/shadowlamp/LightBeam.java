@@ -9,7 +9,9 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
@@ -40,6 +42,9 @@ final class LightBeam {
 	/** No sample is further than this from the center of its face. */
 	private static final double FACE_RADIUS = 0.7;
 
+	/** Whoever is this close to a block when it opens the wall is the one who put it there. */
+	private static final double KEY_HOLDER = 8.0;
+
 	/** How often to look for blocks placed or removed in the light, in ticks. A power of two. */
 	private static final int BLOCK_CHECK_INTERVAL = 4;
 
@@ -61,6 +66,9 @@ final class LightBeam {
 	/** One bit per sample point, set while a block is keeping it dark. */
 	private final int[] blockShadows;
 	private boolean blocksChecked;
+	/** The block that was just put in the light, and the wall block it keeps dark. */
+	private BlockPos key;
+	private BlockPos lock;
 
 	private LightBeam(BlockPos lamp, Direction facing, List<BlockPos> wall, LongSet scenery) {
 		this.facing = facing;
@@ -156,20 +164,52 @@ final class LightBeam {
 		}, world -> true);
 	}
 
-	/** Opens every wall block that is in shadow right now. */
-	void castShadows(Level level) {
+	/** Opens every wall block that is in shadow right now, and returns how many those are. */
+	int castShadows(Level level) {
 		if (!this.blocksChecked || level.getGameTime() % BLOCK_CHECK_INTERVAL == this.blockCheckTick) {
 			this.checkBlocks(level);
 		}
 		List<AABB> entities = new ArrayList<>();
+		List<ServerPlayer> players = new ArrayList<>();
 		for (Entity entity : level.getEntities((Entity) null, this.bounds, ShadowRules::castsShadow)) {
 			entities.add(entity.getBoundingBox());
-		}
-		for (int i = 0; i < this.wall.length; i++) {
-			if (this.isInShadow(i, entities)) {
-				ShadowBlockEntity.cast(level, this.wall[i]);
+			if (this.facing != Direction.UP && entity instanceof ServerPlayer player) {
+				players.add(player);
 			}
 		}
+		int open = 0;
+		for (int i = 0; i < this.wall.length; i++) {
+			if (this.isInShadow(i, entities) && ShadowBlockEntity.cast(level, this.wall[i])) {
+				open++;
+			}
+		}
+		for (ServerPlayer player : players) {
+			if (Holes.isInHole(level, player.getBoundingBox()) && this.openedFor(player)) {
+				Compat.award(player, this.facing == Direction.DOWN ? "trap" : "doorway");
+			}
+		}
+		if (this.key != null) {
+			if (level.getBlockState(this.lock).is(ModContent.shadow)) {
+				for (Player player : level.players()) {
+					if (player.distanceToSqr(Vec3.atCenterOf(this.key)) < KEY_HOLDER * KEY_HOLDER) {
+						Compat.award(player, "key");
+					}
+				}
+			}
+			this.key = null;
+		}
+		return open;
+	}
+
+	/** Whether a player is in a hole that their own shadow opened, and not a block's. */
+	private boolean openedFor(ServerPlayer player) {
+		AABB box = player.getBoundingBox();
+		for (int face = 0; face < this.wall.length; face++) {
+			if (box.intersects(new AABB(this.wall[face])) && Integer.bitCount(this.blockShadows[face]) < SAMPLES_TO_OPEN && this.shadowOn(face, box) != 0) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private boolean isInShadow(int face, List<AABB> entities) {
@@ -193,6 +233,7 @@ final class LightBeam {
 	/** Blocks rarely change, so their shadows are only redrawn when one does. */
 	private void checkBlocks(Level level) {
 		boolean changed = false;
+		BlockPos added = null;
 		BlockPos.MutableBlockPos pos = new BlockPos.MutableBlockPos();
 		for (int i = 0; i < this.cells.length; i++) {
 			BlockState state = level.getBlockState(pos.set(this.cells[i]));
@@ -200,6 +241,9 @@ final class LightBeam {
 			if (blocker != this.cellBlockers[i]) {
 				this.cellBlockers[i] = blocker;
 				changed = true;
+				if (blocker != null && this.blocksChecked) {
+					added = pos.immutable();
+				}
 			}
 		}
 		this.blocksChecked = true;
@@ -207,6 +251,7 @@ final class LightBeam {
 			return;
 		}
 
+		int[] before = this.blockShadows.clone();
 		Arrays.fill(this.blockShadows, 0);
 		for (int i = 0; i < this.cells.length; i++) {
 			if (this.cellBlockers[i] == null) {
@@ -218,6 +263,13 @@ final class LightBeam {
 				for (int face = 0; face < this.wall.length; face++) {
 					this.blockShadows[face] |= this.shadowOn(face, box);
 				}
+			}
+		}
+		for (int face = 0; added != null && face < this.wall.length; face++) {
+			if (Integer.bitCount(before[face]) < SAMPLES_TO_OPEN && Integer.bitCount(this.blockShadows[face]) >= SAMPLES_TO_OPEN) {
+				this.key = added;
+				this.lock = this.wall[face];
+				break;
 			}
 		}
 	}

@@ -24,7 +24,25 @@ public final class Holes {
 	/** Standing against a block is not the same as being in it. */
 	private static final double TOUCHING = 1.0E-5;
 
+	/** Where a hole is opening or closing right now. */
+	private static BlockPos swapping;
+
 	private Holes() {
+	}
+
+	/** Whether the block that appears here was there all along, so it shouldn't act as if someone just placed it. */
+	public static boolean isSwapping(Level level, BlockPos pos) {
+		return !level.isClientSide() && pos.equals(swapping);
+	}
+
+	/** Swaps a block while {@link #isSwapping} says so. Only for the server, which has a single thread for this. */
+	static void whileSwapping(BlockPos pos, Runnable swap) {
+		swapping = pos;
+		try {
+			swap.run();
+		} finally {
+			swapping = null;
+		}
 	}
 
 	/** Whether a block that seems to have lost its hold is only next to a hole, and still fits on the real wall. */
@@ -108,7 +126,7 @@ public final class Holes {
 		return new AABB(box.minX, bottom, box.minZ, box.maxX, Math.max(box.maxY, bottom), box.maxZ);
 	}
 
-	private static boolean isInHole(Level level, AABB box) {
+	static boolean isInHole(Level level, AABB box) {
 		AABB inside = box.deflate(TOUCHING);
 		for (BlockPos pos : BlockPos.betweenClosed(BlockPos.containing(inside.minX, inside.minY, inside.minZ), BlockPos.containing(inside.maxX, inside.maxY, inside.maxZ))) {
 			if (level.getBlockState(pos).is(ModContent.shadow)) {

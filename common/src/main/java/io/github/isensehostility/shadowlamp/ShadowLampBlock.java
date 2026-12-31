@@ -53,6 +53,9 @@ public class ShadowLampBlock extends ModBlock {
 			if (lit && level.getBlockEntity(pos) instanceof ShadowLampBlockEntity lamp && lamp.litBlockCount() == 0) {
 				Compat.showOverlay(player, Component.translatable("block.shadowlamp.shadow_lamp.nothing_lit"));
 			}
+			if (lit) {
+				Compat.award(player, "lamp");
+			}
 		}
 		return true;
 	}
@@ -71,6 +74,22 @@ public class ShadowLampBlock extends ModBlock {
 				level.setBlock(pos, state, Block.UPDATE_CLIENTS);
 			}
 		}
+	}
+
+	@Override
+	protected boolean givesSignal() {
+		return true;
+	}
+
+	@Override
+	protected int signal(BlockState state, Level level, BlockPos pos) {
+		return state.getValue(LIT) && level.getBlockEntity(pos) instanceof ShadowLampBlockEntity lamp ? lamp.signal() : 0;
+	}
+
+	/** A comparator can also read through a block, and that one doesn't notice by itself. */
+	@Override
+	protected void onRemoved(Level level, BlockPos pos) {
+		level.updateNeighbourForOutputSignal(pos, this);
 	}
 
 	private void switchTo(BlockState state, Level level, BlockPos pos, boolean lit) {

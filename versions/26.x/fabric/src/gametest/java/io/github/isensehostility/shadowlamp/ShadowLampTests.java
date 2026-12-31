@@ -26,6 +26,7 @@ import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.SaplingBlock;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
@@ -458,6 +459,55 @@ public class ShadowLampTests {
 	private static void move(GameTestHelper test, Entity entity, Vec3 to) {
 		Vec3 spot = test.absoluteVec(to);
 		entity.teleportTo(spot.x, spot.y, spot.z);
+	}
+
+	@GameTest(maxTicks = 60)
+	public void theSignalCountsTheBlocksInShadow(GameTestHelper test) {
+		room(test, Blocks.STONE);
+		flip(test);
+		var lamp = test.getBlockEntity(LAMP, ShadowLampBlockEntity.class);
+		test.runAfterDelay(5, () -> {
+			test.assertValueEqual(0, lamp.signal(), "signal without a shadow");
+			test.setBlock(3, 3, 3, Blocks.GOLD_BLOCK);
+		});
+		test.runAfterDelay(15, () -> {
+			test.assertTrue(holes(test).size() > 1, "expected a few holes");
+			test.assertValueEqual(holes(test).size(), lamp.signal(), "signal");
+			test.setBlock(3, 3, 3, Blocks.AIR);
+			test.setBlock(3, 3, 1, Blocks.GOLD_BLOCK);
+		});
+		test.runAfterDelay(30, () -> {
+			test.assertTrue(holes(test).size() > 15, "expected many holes");
+			test.assertValueEqual(15, lamp.signal(), "signal of a big shadow");
+			test.succeed();
+		});
+	}
+
+	/** An observer switches itself on and off again. Hidden halfway, it still has to switch off, also after a reload. */
+	@GameTest(maxTicks = 60)
+	public void anObserverFinishesItsPulse(GameTestHelper test) {
+		List<BlockPos> observers = List.of(new BlockPos(2, 3, 3), new BlockPos(5, 3, 3));
+		for (BlockPos pos : observers) {
+			test.setBlock(pos, Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
+		}
+		test.runAfterDelay(6, () -> observers.forEach(pos -> test.setBlock(pos.above(), Blocks.STONE)));
+		for (BlockPos pos : observers) {
+			boolean[] hidden = new boolean[1];
+			test.onEachTick(() -> {
+				if (!hidden[0] && test.getBlockState(pos).is(Blocks.OBSERVER) && test.getBlockState(pos).getValue(BlockStateProperties.POWERED)) {
+					hidden[0] = true;
+					test.assertTrue(ShadowBlockEntity.cast(test.getLevel(), test.absolutePos(pos)), "the observer doesn't open");
+					if (pos.getX() == 5) {
+						reload(test, pos);
+					}
+				}
+			});
+			test.runAfterDelay(30, () -> {
+				test.assertTrue(hidden[0], "the observer never switched on");
+				test.assertBlockState(pos, Blocks.OBSERVER.defaultBlockState().setValue(BlockStateProperties.FACING, Direction.UP));
+			});
+		}
+		test.runAfterDelay(31, test::succeed);
 	}
 
 	/** Minecraft and other mods save blocks through this, up to 26.2. */

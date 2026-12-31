@@ -1,0 +1,20 @@
+{
+	"parent": "shadowlamp:lamp",
+	"display": {
+		"icon": {
+			"item": "minecraft:oak_door",
+			"id": "minecraft:oak_door"
+		},
+		"title": {
+			"translate": "advancements.shadowlamp.doorway.title"
+		},
+		"description": {
+			"translate": "advancements.shadowlamp.doorway.description"
+		}
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

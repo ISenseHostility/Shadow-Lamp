@@ -1,0 +1,20 @@
+{
+	"parent": "minecraft:adventure/root",
+	"display": {
+		"icon": {
+			"item": "shadowlamp:shadow_lamp",
+			"id": "shadowlamp:shadow_lamp"
+		},
+		"title": {
+			"translate": "advancements.shadowlamp.lamp.title"
+		},
+		"description": {
+			"translate": "advancements.shadowlamp.lamp.description"
+		}
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

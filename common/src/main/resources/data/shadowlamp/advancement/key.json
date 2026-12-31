@@ -1,0 +1,20 @@
+{
+	"parent": "shadowlamp:lamp",
+	"display": {
+		"icon": {
+			"item": "minecraft:gold_block",
+			"id": "minecraft:gold_block"
+		},
+		"title": {
+			"translate": "advancements.shadowlamp.key.title"
+		},
+		"description": {
+			"translate": "advancements.shadowlamp.key.description"
+		}
+	},
+	"criteria": {
+		"done": {
+			"trigger": "minecraft:impossible"
+		}
+	}
+}

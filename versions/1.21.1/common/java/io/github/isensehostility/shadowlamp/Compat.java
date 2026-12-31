@@ -1,9 +1,10 @@
 package io.github.isensehostility.shadowlamp;
 
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
@@ -13,7 +14,6 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
@@ -61,15 +61,22 @@ final class Compat {
 
 	/** Swaps a block without its neighbors noticing, so torches stay on and sand doesn't fall. */
 	static void swapSilently(Level level, BlockPos pos, BlockState state) {
-		level.setBlock(pos, state, SILENT);
-		// Sand and gravel plan to fall as soon as they are placed. Nothing around them changed, so call that off.
-		if (level instanceof ServerLevel serverLevel) {
-			serverLevel.getBlockTicks().clearArea(new BoundingBox(pos));
-		}
+		// Newer versions have a flag for this.
+		Holes.whileSwapping(pos, () -> level.setBlock(pos, state, SILENT));
 	}
 
 	/** Shows a line of text above the hotbar. */
 	static void showOverlay(Player player, Component message) {
 		player.displayClientMessage(message, true);
+	}
+
+	/** Gives a player one of the mod's advancements, unless a data pack took it out. */
+	static void award(Player player, String name) {
+		if (player instanceof ServerPlayer serverPlayer) {
+			AdvancementHolder advancement = player.level().getServer().getAdvancements().get(id(name));
+			if (advancement != null) {
+				serverPlayer.getAdvancements().award(advancement, "done");
+			}
+		}
 	}
 }

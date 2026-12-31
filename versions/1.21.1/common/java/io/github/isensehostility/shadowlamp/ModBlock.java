@@ -30,6 +30,37 @@ abstract class ModBlock extends BaseEntityBlock {
 		return false;
 	}
 
+	/** Whether a comparator can read something from this block. */
+	protected boolean givesSignal() {
+		return false;
+	}
+
+	protected int signal(BlockState state, Level level, BlockPos pos) {
+		return 0;
+	}
+
+	/** Broken or replaced by another block. */
+	protected void onRemoved(Level level, BlockPos pos) {
+	}
+
+	@Override
+	public boolean hasAnalogOutputSignal(BlockState state) {
+		return this.givesSignal();
+	}
+
+	@Override
+	public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos) {
+		return this.signal(state, level, pos);
+	}
+
+	@Override
+	public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+		super.onRemove(state, level, pos, newState, movedByPiston);
+		if (!state.is(newState.getBlock())) {
+			this.onRemoved(level, pos);
+		}
+	}
+
 	@Override
 	public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
 		return this.onUse(state, level, pos, player) ? InteractionResult.sidedSuccess(level.isClientSide()) : InteractionResult.PASS;

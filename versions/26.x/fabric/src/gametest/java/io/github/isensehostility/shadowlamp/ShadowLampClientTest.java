@@ -4,6 +4,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.screenshot.TestScreenshotOptions;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
@@ -14,6 +15,7 @@ public class ShadowLampClientTest implements FabricClientGameTest {
 
 	@Override
 	public void runTest(ClientGameTestContext context) {
+		TestWorldSave save;
 		try (TestSingleplayerContext world = context.worldBuilder().create()) {
 			context.getInput().pressKey(options -> options.keyToggleGui);
 			run(world, "fill -9 -61 -3 9 -61 16 smooth_stone");
@@ -39,6 +41,34 @@ public class ShadowLampClientTest implements FabricClientGameTest {
 			walkThrough(context, world, "sprinting", -1.8, 1.5, true, false);
 
 			trap(context, world);
+			save = world.getWorldSave();
+			quitInsideAHole(context, world);
+		}
+		// Quitting closed the world. On the way out, the game has to put the player next to the hole.
+		try (TestSingleplayerContext world = save.open()) {
+			context.waitTicks(20);
+			double z = context.computeOnClient(client -> client.player.getZ());
+			float health = context.computeOnClient(client -> client.player.getHealth());
+			System.out.println("[shadowlamp] came back at z=" + z + " with health " + health);
+			if (z > WALL_Z - 0.29 && z < WALL_Z + 1.29 || health < 20) {
+				throw new AssertionError("Quitting inside a hole put the player in the wall, at z=" + z + " with health " + health);
+			}
+			// Next to the wall they are still in the light.
+			run(world, "tp @p 0.5 -60 -1.5 0 0");
+			context.waitTicks(15);
+			if (world.getServer().computeOnServer(server -> countHoles(server.overworld())) != 0) {
+				throw new AssertionError("The hole is still open");
+			}
+		}
+	}
+
+	private static void quitInsideAHole(ClientGameTestContext context, TestSingleplayerContext world) {
+		run(world, "tp @p 0.5 -60 7.5 0 0");
+		context.waitTicks(15);
+		run(world, "tp @p 0.5 -60 " + (WALL_Z + 0.5) + " 0 0");
+		context.waitTicks(15);
+		if (world.getServer().computeOnServer(server -> countHoles(server.overworld())) == 0) {
+			throw new AssertionError("The player is not in a hole");
 		}
 	}
 

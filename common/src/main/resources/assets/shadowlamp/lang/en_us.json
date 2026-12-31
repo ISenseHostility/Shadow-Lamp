@@ -1,5 +1,15 @@
 {
   "block.shadowlamp.shadow_lamp": "Shadow Lamp",
   "block.shadowlamp.shadow": "Shadow",
-  "block.shadowlamp.shadow_lamp.nothing_lit": "The lamp has no wall in reach"
+  "block.shadowlamp.shadow_lamp.nothing_lit": "The lamp has no wall in reach",
+  "block.shadowlamp.shadow_lamp.tooltip.shadows": "Shadows in its light are holes",
+  "block.shadowlamp.shadow_lamp.tooltip.switch": "Right-click or use redstone",
+  "advancements.shadowlamp.lamp.title": "Let There Be Shadow",
+  "advancements.shadowlamp.lamp.description": "Switch on a Shadow Lamp",
+  "advancements.shadowlamp.doorway.title": "Me and My Shadow",
+  "advancements.shadowlamp.doorway.description": "Step into a wall where your own shadow opens it",
+  "advancements.shadowlamp.trap.title": "That Includes You",
+  "advancements.shadowlamp.trap.description": "Fall through a floor that your own shadow opened",
+  "advancements.shadowlamp.key.title": "Lock and Key",
+  "advancements.shadowlamp.key.description": "Open a wall by putting a block in the light"
 }

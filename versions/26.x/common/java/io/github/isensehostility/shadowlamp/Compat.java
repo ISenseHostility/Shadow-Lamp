@@ -1,10 +1,12 @@
 package io.github.isensehostility.shadowlamp;
 
+import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
@@ -72,5 +74,15 @@ final class Compat {
 	/** Shows a line of text above the hotbar. */
 	static void showOverlay(Player player, Component message) {
 		player.sendOverlayMessage(message);
+	}
+
+	/** Gives a player one of the mod's advancements, unless a data pack took it out. */
+	static void award(Player player, String name) {
+		if (player instanceof ServerPlayer serverPlayer) {
+			AdvancementHolder advancement = player.level().getServer().getAdvancements().get(id(name));
+			if (advancement != null) {
+				serverPlayer.getAdvancements().award(advancement, "done");
+			}
+		}
 	}
 }

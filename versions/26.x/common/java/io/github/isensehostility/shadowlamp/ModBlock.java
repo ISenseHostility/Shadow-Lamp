@@ -2,6 +2,8 @@ package io.github.isensehostility.shadowlamp;
 
 import com.mojang.serialization.MapCodec;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
@@ -27,6 +29,34 @@ abstract class ModBlock extends BaseEntityBlock {
 
 	protected boolean blocksAllLight() {
 		return false;
+	}
+
+	/** Whether a comparator can read something from this block. */
+	protected boolean givesSignal() {
+		return false;
+	}
+
+	protected int signal(BlockState state, Level level, BlockPos pos) {
+		return 0;
+	}
+
+	/** Broken or replaced by another block. */
+	protected void onRemoved(Level level, BlockPos pos) {
+	}
+
+	@Override
+	public boolean hasAnalogOutputSignal(BlockState state) {
+		return this.givesSignal();
+	}
+
+	@Override
+	public int getAnalogOutputSignal(BlockState state, Level level, BlockPos pos, Direction side) {
+		return this.signal(state, level, pos);
+	}
+
+	@Override
+	protected void affectNeighborsAfterRemoval(BlockState state, ServerLevel level, BlockPos pos, boolean movedByPiston) {
+		this.onRemoved(level, pos);
 	}
 
 	@Override

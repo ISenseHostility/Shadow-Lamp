@@ -230,6 +230,52 @@ class Tests:
         self.attached('wall', self.ON_WALL, [(25, y, z) for y in (102, 104, 106) for z in (6, 8, 10)], (-1, 0), ('19 104 8', '21 103 7 21 105 9'))
         s.run('fill 18 100 2 30 110 14 air')
 
+    def comparators(self):
+        """One right next to the lamp, and one that reads it through a block."""
+        s, spots = self.server, ('4 100 9', '4 100 6')
+        reads = lambda signal, word='if': [f'{word} data block {spot} {{OutputSignal:{signal}}}' for spot in spots]
+        self.build_room()
+        s.run('setblock 4 100 7 stone', *(f'setblock {spot} comparator[facing={facing}]' for spot, facing in zip(spots, ('north', 'south'))))
+        self.stays('a comparator reads nothing without a shadow', *reads(0))
+        s.run('setblock 9 100 8 gold_block')
+        self.expect('one block in shadow makes a signal of 1', *reads(1))
+        s.run('setblock 9 100 8 air')
+        self.expect('  and it stops with the shadow', *reads(0))
+        s.run('setblock 5 100 8 gold_block')
+        self.expect('a big shadow makes a signal of 15', *reads(15))
+        s.run(f'setblock 4 100 8 {LAMP}[facing=east,lit=false]', 'setblock 5 100 8 air', f'setblock 4 100 8 {LAMP}[facing=east,lit=true]')
+        self.expect('  and it stops as well', *reads(0))
+        s.run('setblock 9 100 8 gold_block')
+        self.expect('the lamp gives a signal again', *reads(1))
+        s.run('setblock 4 100 8 air')
+        self.expect('  until it is gone', *reads(0))
+        s.run('setblock 9 100 8 air', 'setblock 4 100 7 air', *(f'setblock {spot} air' for spot in spots))
+
+    def quiet_blocks(self):
+        """Blocks that do something when they are placed or a moment later: a hole must not make them, or stop them."""
+        s = self.server
+        self.build_room()
+        self.hero(7.5, 'opener')
+        s.run('tp @e[tag=opener] 7.5 100 20.5')
+        # In this order, so that the pumpkin doesn't find any snow yet.
+        wall = {102: 'carved_pumpkin', 101: 'snow_block', 100: 'snow_block'}
+        s.run(*(f'setblock 10 {y} 8 {block}' for y, block in wall.items()))
+        time.sleep(0.5)
+        s.run('fill 6 100 8 6 102 8 stone')
+        self.expect('a pumpkin on snow opens', *(self.is_block(10, y, 8, SHADOW) for y in wall))
+        s.run('fill 6 100 8 6 102 8 air')
+        self.expect('  and comes back', *(self.is_block(10, y, 8, block) for y, block in wall.items()))
+        self.stays('  and does not turn into a golem', *(self.is_block(10, y, 8, block) for y, block in wall.items()), 'unless entity @e[type=snow_golem]')
+
+        s.run('setblock 10 102 8 stone', 'setblock 10 101 8 stone', 'setblock 11 100 8 air', 'setblock 10 100 8 redstone_lamp[lit=true]')
+        time.sleep(0.5)
+        # The change next to it makes the lamp notice that it has no power. It waits four ticks before it goes out.
+        s.run('setblock 11 100 8 glass', 'tp @e[tag=opener] 7.5 100 8.5')
+        self.expect('a redstone lamp that is about to go out opens', self.is_block(10, 100, 8, SHADOW))
+        s.run('tp @e[tag=opener] 7.5 100 20.5')
+        self.expect('  and goes out when it is back', self.is_block(10, 100, 8, 'redstone_lamp[lit=false]'))
+        s.run('kill @e[tag=opener]', 'setblock 11 100 8 air')
+
     def first_run(self):
         s = self.server
         open_low, open_high = self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW)
@@ -285,6 +331,9 @@ class Tests:
             s.run('kill @e[type=item]', f'setblock 34 101 20 crafter[orientation=down_south]{{Items:[{grid}]}}', 'setblock 35 101 20 redstone_block')
             self.expect('a crafter can make it', f'if entity @e[type=item,nbt={{Item:{{id:"{LAMP}"}}}}]')
 
+        s.run('tp @e[tag=hero] 7.5 100 20.5', 'kill @e[tag=guest]')
+        self.comparators()
+        self.quiet_blocks()
         self.things_stay()
 
         # Leave a hole open for the restart.
@@ -323,7 +372,7 @@ class UpgradeTests(Tests):
             'fill 0 99 14 40 99 40 stone', 'fill 0 100 14 40 110 40 air',
             'fill 10 100 16 10 106 24 stone', f'setblock 4 100 20 {LAMP}[facing=east,lit=false]',
             'fill 10 100 28 10 106 36 stone', 'setblock 10 100 32 oak_log[axis=x]', f'setblock 4 100 32 {LAMP}[facing=east,lit=true]',
-            'setblock 2 100 2 chest', f'item replace block 2 100 2 container.4 with {LAMP} 5')
+            'setblock 4 100 33 comparator[facing=north]', 'setblock 2 100 2 chest', f'item replace block 2 100 2 container.4 with {LAMP} 5')
         time.sleep(0.5)
         s.run('setblock 8 100 32 gold_block')
         self.expect('a block in the light holds a hole open in the old version', self.is_block(10, 100, 32, SHADOW))
@@ -341,6 +390,7 @@ class UpgradeTests(Tests):
         self.stays('the lamps and the hole are as they were', lit, unlit, key, self.is_block(10, 100, 32, SHADOW), self.is_block(8, 100, 32, 'gold_block'))
         for what, data in self.saved().items():
             self.report(f'{what} kept its data', data is not None and data == self.before[what])
+        self.expect('a comparator that was already there starts to read the lamp', 'unless data block 4 100 33 {OutputSignal:0}')
         s.run('setblock 8 100 32 air')
         self.expect('the hole gives back its block', self.is_block(10, 100, 32, 'oak_log[axis=x]'))
         s.run('tp @e[tag=hero] 7.5 100 8.5')

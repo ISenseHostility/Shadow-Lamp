@@ -13,6 +13,8 @@ public class ShadowLampBlockEntity extends ModBlockEntity {
 	/** Saved data waiting for the first tick, when the level is there to use it. */
 	private int[] savedWall;
 	private int[] savedScenery = new int[0];
+	/** What a comparator reads. Below zero until the first tick, so that one from a saved world is always told. */
+	private int signal = -1;
 
 	public ShadowLampBlockEntity(BlockPos pos, BlockState state) {
 		super(ModContent.shadowLampEntity, pos, state);
@@ -26,7 +28,7 @@ public class ShadowLampBlockEntity extends ModBlockEntity {
 		if (lamp.beam == null || lamp.beam.facing() != state.getValue(ShadowLampBlock.FACING)) {
 			lamp.memorize();
 		}
-		lamp.beam.castShadows(level);
+		lamp.setSignal(Math.min(lamp.beam.castShadows(level), 15));
 	}
 
 	/** Remembers everything the lamp lights right now, and briefly shows the player where that is. */
@@ -45,6 +47,19 @@ public class ShadowLampBlockEntity extends ModBlockEntity {
 		this.beam = null;
 		this.savedWall = null;
 		this.setChanged();
+		this.setSignal(0);
+	}
+
+	private void setSignal(int signal) {
+		if (signal != this.signal) {
+			this.signal = signal;
+			this.level.updateNeighbourForOutputSignal(this.worldPosition, ModContent.shadowLamp);
+		}
+	}
+
+	/** One for every block that is in shadow, up to 15. */
+	int signal() {
+		return Math.max(this.signal, 0);
 	}
 
 	int litBlockCount() {

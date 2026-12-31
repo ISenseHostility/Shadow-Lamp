@@ -5,8 +5,8 @@ import java.util.function.BiFunction;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.tags.TagKey;
-import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -41,7 +41,9 @@ public final class ModContent {
 	}
 
 	public static void registerItems(BiConsumer<String, Item> registry) {
-		shadowLampItem = new BlockItem(shadowLamp, Compat.itemProperties("shadow_lamp"));
+		shadowLampItem = new ModItem(shadowLamp, Compat.itemProperties("shadow_lamp"),
+			Component.translatable("block.shadowlamp.shadow_lamp.tooltip.shadows"),
+			Component.translatable("block.shadowlamp.shadow_lamp.tooltip.switch"));
 		registry.accept("shadow_lamp", shadowLampItem);
 	}
 

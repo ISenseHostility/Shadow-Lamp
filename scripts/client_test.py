@@ -369,6 +369,34 @@ class Play(smoke_test.Tests):
             player.picture('craft-failed')
             s.run(f'clear {player.name}', f'give {player.name} {LAMP}')
 
+    def earned(self, player, name, has='true'):
+        return f'if entity @a[name={player.name},advancements={{shadowlamp:{name}={has}}}]'
+
+    def trap(self, player):
+        """A floor at 104 with a room under it."""
+        s = self.server
+        s.run('fill 20 100 4 28 110 12 air', 'fill 20 104 4 28 104 12 stone', f'setblock 24 109 8 {LAMP}[facing=down,lit=true]')
+        self.expect('no advancement for a trap yet', self.earned(player, 'trap', 'false'), seconds=2)
+        s.run(f'tp {player.name} 24.5 105 8.5 -90 30')
+        self.report('you fall through your own shadow', self.until(lambda: (self.spot(player, 1) or 105) < 103, 10))
+        self.expect('  and get the advancement', self.earned(player, 'trap'))
+        self.expect('  and the floor closes above you', self.is_block(24, 104, 8, 'stone'))
+        s.run('fill 20 100 4 28 110 12 air')
+
+    def tooltip(self, player):
+        player.tap('e')
+        time.sleep(1.5)
+        player.point(8 + 8, 142 + 8)
+        time.sleep(0.5)
+        player.picture('tooltip')
+        player.tap('e')
+        time.sleep(0.5)
+        player.tap('l')
+        time.sleep(1.5)
+        player.picture('advancements')
+        player.tap('l')
+        time.sleep(0.5)
+
     def lit(self, state):
         return self.is_block(4, 100, 8, f'{LAMP}[facing=east,lit={state}]')
 
@@ -385,10 +413,12 @@ class Play(smoke_test.Tests):
         self.report('a right-click places the lamp, facing the player', self.act(player, lambda: player.click(3), lambda: s.check(self.lit('false'))))
         self.stand(player, 6.5, 6.5, 45, 21)
         player.picture('lamp-off')
+        self.expect('no advancements yet', *(self.earned(player, name, 'false') for name in ('lamp', 'doorway', 'trap', 'key')))
         self.stand(player, 6.5, 8.5, 90, 33)
         player.click(3)
         on = self.until(lambda: s.check(self.lit('true')), 8)
         self.report('a right-click switches it on', on)
+        self.expect('  and gives an advancement', self.earned(player, 'lamp'))
         self.stand(player, 6.5, 8.5, 90, 33)
         self.act(player, lambda: player.click(3), lambda: s.check(self.lit('false')))
         player.click(3)
@@ -408,10 +438,21 @@ class Play(smoke_test.Tests):
         s.run('tp @e[tag=guest] 0 -200 0')
         self.expect('and it closes when they are gone', *self.shut())
 
+        s.run(f'item replace entity {player.name} hotbar.0 with gold_block')
+        self.stand(player, 7.5, 5.5, 0, 28)
+        self.act(player, lambda: player.click(3), lambda: s.check(self.is_block(7, 100, 8, 'gold_block')))
+        self.expect('a block in the light opens the wall and gives an advancement', self.is_block(10, 100, 8, SHADOW), self.earned(player, 'key'))
+        player.picture('advancement')
+        s.run(f'clear {player.name} gold_block')
+        s.run('setblock 7 100 8 air')
+        self.expect('  and the wall closes without it', *self.shut())
+
         self.stand(player, 7.5, 8.5, -90)
         self.expect('your own shadow is a doorway', self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW))
         player.picture('own-shadow')
+        self.expect('  and no advancement for only looking at it', self.earned(player, 'doorway', 'false'), seconds=2)
         self.walk(player, 'you walk through your own shadow')
+        self.expect('  and get the advancement', self.earned(player, 'doorway'))
         self.stand(player, 14.5, 8.5, 90)
         player.picture('closed-behind-you')
         self.walk(player, 'you walk through across a seam', z=9.0)
@@ -431,6 +472,8 @@ class Play(smoke_test.Tests):
         self.report('holding the left button breaks the lamp', broken)
         self.stand(player, 4.5, 8.5, 90)
         self.report('and you get it back', self.until(lambda: self.has(player, LAMP) == 1, 10))
+        self.tooltip(player)
+        self.trap(player)
         self.tree(player)
         self.creative(player)
 

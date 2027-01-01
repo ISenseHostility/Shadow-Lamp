@@ -533,14 +533,36 @@ class Play(smoke_test.Tests):
         self.room()
         s.run(f'setblock 4 100 8 {LAMP}[facing=east,lit=true]')
         time.sleep(0.5)
-        self.stand(two, 8.0, 8.5, -90)
-        self.expect('a player opens the wall', self.is_block(10, 100, 8, SHADOW))
-        self.stand(two, 10.5, 8.5, -90)
-        self.stays('and stands in the hole', self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW), seconds=2)
+        self.stand_inside(two)
         two.stop()
         self.expect('the hole closes after they log out', f'unless entity @a[name={two.name}]', *self.shut(), seconds=45)
         # In peaceful, wounds heal before anyone sees them. Only one of the two names is right in each version.
         s.run('difficulty normal', 'gamerule naturalRegeneration false', 'gamerule minecraft:natural_health_regeneration false')
+        self.come_back(two)
+
+    def restart_inside(self, two, start):
+        """Stops the server under a player who stands in a hole. The hole is closed by the time they come back."""
+        self.room()
+        self.server.run(f'setblock 4 100 8 {LAMP}[facing=east,lit=true]')
+        time.sleep(0.5)
+        self.stand_inside(two)
+        before = self.server
+        before.stop()
+        two.stop()
+        self.server = start()
+        self.server.lines[:0] = before.lines
+        self.server.wait_for(r'Done \(', 240)
+        self.expect('the hole closes after the server restarts', *self.shut(), seconds=45)
+        self.come_back(two)
+
+    def stand_inside(self, player):
+        self.stand(player, 8.0, 8.5, -90)
+        self.expect('a player opens the wall', self.is_block(10, 100, 8, SHADOW))
+        self.stand(player, 10.5, 8.5, -90)
+        self.stays('and stands in the hole', self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW), seconds=2)
+
+    def come_back(self, two):
+        s = self.server
         seen = len(s.lines)
         self.join(two)
         two.picture('back-again')
@@ -568,6 +590,11 @@ def main():
     start, java, port = smoke_test.prepare(args.loader, args.minecraft, smoke_test.server_version(args.loader, args.minecraft),
                                            base / 'server', ROOT / 'dist', ('spawn-protection=0',))
     server = smoke_test.Server(start, base / 'server', java)
+    servers = [server]
+
+    def start_again():
+        servers.append(smoke_test.Server(start, base / 'server', java))
+        return servers[-1]
     line = SlowLine(port)
     play = Play(server, args.minecraft, line)
     players = [Game(name, command, environment, base / name, work) for name in ('One', 'Two')[:args.players]]
@@ -581,18 +608,22 @@ def main():
         if args.players == 2:
             play.together(*players)
         play.report('the games are still running', all(player.alive() for player in players))
+        if args.players == 2:
+            players[0].stop()
+            play.restart_inside(players[1], start_again)
     except (TimeoutError, OSError) as error:
         play.report(str(error), False)
         for player in players:
             if player.screen:
                 player.picture('at-the-end')
-        print('\n'.join(server.lines[-15:]))
+        print('\n'.join(servers[-1].lines[-15:]))
     finally:
         for player in players:
             player.close()
-        server.stop()
-    (base / 'server.log').write_text('\n'.join(server.lines))
-    logs = server.lines + [text for player in players for text in (work / f'{player.name}.log').read_text(errors='replace').splitlines()]
+        for server in servers:
+            server.stop()
+    (base / 'server.log').write_text('\n'.join(servers[-1].lines))
+    logs = servers[-1].lines + [text for player in players for text in (work / f'{player.name}.log').read_text(errors='replace').splitlines()]
     trouble = smoke_test.complaints(logs, base)
     play.report('no complaints about the mod in the logs', not trouble)
     for text in trouble[:8]:

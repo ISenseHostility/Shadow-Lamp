@@ -5,8 +5,10 @@
 	"compatibilityLevel": "JAVA_${java}",
 	"mixins": [
 		"BlockStateMixin",
+		"MinecraftServerMixin",
 		"PlayerListMixin",
-		"SaplingMixin"
+		"SaplingMixin",
+		"TreeGrowerMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

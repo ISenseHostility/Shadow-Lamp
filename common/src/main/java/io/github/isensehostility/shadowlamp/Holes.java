@@ -7,6 +7,7 @@ import java.util.List;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
@@ -111,6 +112,14 @@ public final class Holes {
 					return;
 				}
 			}
+		}
+	}
+
+	/** Everybody at once, when the server stops. */
+	public static void leaveAll(MinecraftServer server) {
+		// A server that couldn't start has no list yet.
+		if (server.getPlayerList() != null) {
+			server.getPlayerList().getPlayers().forEach(Holes::leave);
 		}
 	}
 

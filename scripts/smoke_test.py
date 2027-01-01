@@ -276,6 +276,61 @@ class Tests:
         self.expect('  and goes out when it is back', self.is_block(10, 100, 8, 'redstone_lamp[lit=false]'))
         s.run('kill @e[tag=opener]', 'setblock 11 100 8 air')
 
+    def redstone_in_the_wall(self):
+        """A hole still passes on the redstone that goes through its block, and the block catches up with what it missed."""
+        s, lamp = self.server, self.is_block(10, 99, 8, 'redstone_lamp[lit=true]')
+        self.build_room()
+        self.hero(7.5, 'opener')
+        away, back = 'tp @e[tag=opener] 7.5 100 20.5', 'tp @e[tag=opener] 7.5 100 8.5'
+        for what, block, behind in (('a lever on a hole', 'stone', 'lever[face=wall,facing=east,powered=true]'), ('a hidden block of redstone', 'redstone_block', 'air')):
+            s.run(away)
+            self.expect('the wall is closed', f'unless block 10 100 8 {SHADOW}')
+            s.run('setblock 11 100 8 air', 'setblock 10 99 8 stone', f'setblock 10 100 8 {block}', f'setblock 11 100 8 {behind}', 'setblock 10 99 8 redstone_lamp[lit=true]')
+            self.stays(f'{what}: the lamp below is on', lamp, seconds=0.7)
+            s.run(back)
+            self.expect('  the wall opens', self.is_block(10, 100, 8, SHADOW))
+            # Makes the lamp look again whether it has power.
+            s.run('setblock 11 99 8 glass', 'setblock 11 99 8 stone')
+            self.stays('  the lamp stays on', lamp, self.is_block(10, 100, 8, SHADOW))
+            s.run(away)
+            self.expect('  and is still on when the wall is back', self.is_block(10, 100, 8, block), lamp)
+        s.run('setblock 11 100 8 air', 'setblock 10 99 8 stone', 'setblock 10 100 8 redstone_lamp')
+        for state, block in (('true', 'redstone_block'), ('false', 'air')):
+            s.run(back)
+            self.expect('a hidden redstone lamp opens', self.is_block(10, 100, 8, SHADOW))
+            s.run(f'setblock 11 100 8 {block}', away)
+            self.expect(f'  and comes back {"on" if state == "true" else "off"}, like its redstone', self.is_block(10, 100, 8, f'redstone_lamp[lit={state}]'))
+        s.run('setblock 11 100 8 air', 'setblock 10 100 8 piston[facing=east]', back)
+        self.expect('a hidden piston opens', self.is_block(10, 100, 8, SHADOW))
+        s.run('setblock 10 99 8 redstone_block', away)
+        self.expect('  and pushes when it is back', self.is_block(10, 100, 8, 'piston[facing=east,extended=true]'), self.is_block(11, 100, 8, 'piston_head[facing=east]'))
+        s.run('setblock 10 99 8 stone')
+        self.expect('  and pulls back without redstone', self.is_block(10, 100, 8, 'piston[facing=east,extended=false]'), self.is_block(11, 100, 8, 'air'))
+        s.run('kill @e[tag=opener]')
+
+    def azaleas(self):
+        """An azalea turns the ground under it into dirt when it grows, which would be the end of the hidden block."""
+        s, count = self.server, 'Count:64b' if self.minecraft == '1.20.1' else 'count:64'
+        s.run('fill 18 100 2 30 122 14 air', 'fill 18 104 2 30 104 14 podzol', 'setblock 24 105 8 azalea',
+              f'setblock 23 105 8 dispenser[facing=east]{{Items:[{{Slot:0b,id:"minecraft:bone_meal",{count}}}]}}', f'setblock 24 119 8 {LAMP}[facing=down,lit=true]')
+        time.sleep(0.5)
+        s.run('setblock 24 115 8 stone')
+        self.expect('the ground under an azalea opens', self.is_block(24, 104, 8, SHADOW))
+
+        def feed():
+            for _ in range(16):
+                s.run('setblock 22 105 8 redstone_block')
+                time.sleep(0.25)
+                s.run('setblock 22 105 8 air')
+                time.sleep(0.1)
+        feed()
+        self.stays('  and bone meal does not make a tree of it', self.is_block(24, 104, 8, SHADOW), self.is_block(24, 105, 8, 'azalea'))
+        s.run('setblock 24 115 8 air', 'setblock 24 119 8 air')
+        self.expect('  until the ground is back', self.is_block(24, 104, 8, 'podzol'))
+        feed()
+        self.expect('  and then it does', self.is_block(24, 105, 8, 'oak_log'))
+        s.run('fill 18 100 2 30 122 14 air', 'kill @e[type=item]')
+
     def first_run(self):
         s = self.server
         open_low, open_high = self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW)
@@ -334,6 +389,8 @@ class Tests:
         s.run('tp @e[tag=hero] 7.5 100 20.5', 'kill @e[tag=guest]')
         self.comparators()
         self.quiet_blocks()
+        self.redstone_in_the_wall()
+        self.azaleas()
         self.things_stay()
 
         # Leave a hole open for the restart.

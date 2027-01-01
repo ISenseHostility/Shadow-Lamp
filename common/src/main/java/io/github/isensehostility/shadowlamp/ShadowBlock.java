@@ -4,6 +4,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityTicker;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -33,6 +34,33 @@ public class ShadowBlock extends ModBlock {
 	@Override
 	public boolean skipRendering(BlockState state, BlockState neighbor, Direction direction) {
 		return neighbor.is(this) || super.skipRendering(state, neighbor, direction);
+	}
+
+	/** Redstone still goes through a hole, or comes out of it, as if its block was there. */
+	static boolean conductsRedstone(BlockState state, BlockGetter level, BlockPos pos) {
+		return hidden(level, pos).isRedstoneConductor(level, pos);
+	}
+
+	@Override
+	public int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
+		return hidden(level, pos).getSignal(level, pos, side);
+	}
+
+	@Override
+	public int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction side) {
+		return hidden(level, pos).getDirectSignal(level, pos, side);
+	}
+
+	@Override
+	protected void onNeighborChanged(BlockState state, Level level, BlockPos pos) {
+		if (level.getBlockEntity(pos) instanceof ShadowBlockEntity shadow) {
+			shadow.missSomething();
+		}
+	}
+
+	/** Air if nobody knows, like the game on the player's side. */
+	private static BlockState hidden(BlockGetter level, BlockPos pos) {
+		return level.getBlockEntity(pos) instanceof ShadowBlockEntity shadow ? shadow.original() : Blocks.AIR.defaultBlockState();
 	}
 
 	/** As dark as the wall it replaces, so no light leaks through and nothing has to be relit. */

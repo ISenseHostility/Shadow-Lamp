@@ -21,6 +21,8 @@ public class ShadowBlockEntity extends ModBlockEntity {
 	private BlockState original = Blocks.AIR.defaultBlockState();
 	/** Whether the hidden block was about to do something, like an observer that still has to switch itself off. */
 	private boolean busy;
+	/** Whether something next to the hidden block changed. It may have to switch on or off for that. */
+	private boolean missedSomething;
 	private long openUntil;
 
 	public ShadowBlockEntity(BlockPos pos, BlockState state) {
@@ -55,11 +57,18 @@ public class ShadowBlockEntity extends ModBlockEntity {
 			if (shadow.busy) {
 				level.scheduleTick(pos, shadow.original.getBlock(), 2);
 			}
+			if (shadow.missedSomething) {
+				Compat.lookAround(level, pos, shadow.original);
+			}
 		}
 	}
 
 	private boolean isOccupied(Level level) {
 		return !level.getEntities((Entity) null, new AABB(this.worldPosition), ShadowRules::castsShadow).isEmpty();
+	}
+
+	void missSomething() {
+		this.missedSomething = true;
 	}
 
 	BlockState original() {

@@ -35,7 +35,7 @@ public final class ModContent {
 
 	public static void registerBlocks(BiConsumer<String, Block> registry) {
 		shadowLamp = new ShadowLampBlock(Compat.lampProperties("shadow_lamp").lightLevel(state -> state.getValue(ShadowLampBlock.LIT) ? 15 : 0));
-		shadow = new ShadowBlock(Compat.shadowProperties("shadow"));
+		shadow = new ShadowBlock(Compat.shadowProperties("shadow").isRedstoneConductor(ShadowBlock::conductsRedstone));
 		registry.accept("shadow_lamp", shadowLamp);
 		registry.accept("shadow", shadow);
 	}

@@ -71,6 +71,11 @@ final class Compat {
 		level.setBlock(pos, state, SILENT);
 	}
 
+	/** Tells only this block that something next to it changed. */
+	static void lookAround(Level level, BlockPos pos, BlockState state) {
+		level.neighborChanged(pos, state.getBlock(), null);
+	}
+
 	/** Shows a line of text above the hotbar. */
 	static void showOverlay(Player player, Component message) {
 		player.sendOverlayMessage(message);

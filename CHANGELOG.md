@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.1
+
+- **Redstone in your walls keeps working.** A hole now passes on redstone just like the block it hides. Before, a redstone lamp behind it could go out while the hole was open, and stay out after it closed.
+- A redstone lamp or a piston in the wall no longer misses a signal that changes while it is a hole. It catches up when it is back.
+- An azalea on a hole no longer grows into a tree with bone meal. Its roots turned the hidden block into dirt. It waits for the ground to come back, like saplings do.
+- Minecraft 1.20.1: if the server stops while you stand in a hole, you come back next to the wall, and no longer inside it.
+
 ## 1.1.0
 
 - **Comparators can read the lamp.** The signal is 1 for every block of the wall that is in shadow, up to 15. So a lamp can ring a bell when someone walks by, and tell a small shadow from a big one.

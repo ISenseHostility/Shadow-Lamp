@@ -66,8 +66,8 @@ And this is what it looks like in the game:
 
 - Only surfaces that face the lamp open, so a lamp aimed at a wall won't open the floor in front of it.
 - A hole never closes while someone is standing in it. If you log out inside one, you come back next to it.
-- What is attached to a wall or stands on a floor stays there while the block behind it is a hole: torches, rails, redstone, flowers.
-- Redstone that goes through a wall keeps working while there is a hole in it.
+- What is attached to a wall or stands on a floor stays there while the block behind it is a hole: torches, rails, redstone, flowers, a fire on netherrack. Trees keep their leaves.
+- Redstone that goes through a wall keeps working while there is a hole in it, and a comparator keeps reading the blocks that are hidden.
 - A comparator next to the lamp gives a signal of 1 for every block that is in shadow, up to 15.
 - If the lamp is switched off or broken, every hole closes and the same blocks come back.
 

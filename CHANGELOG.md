@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.2
+
+- **A fire on netherrack keeps burning** while the ground under it is a hole. Before, it went out within seconds, and your fireplace stayed cold.
+- **Trees keep their leaves.** Leaves no longer start to fall when something next to them changes while the log that holds them is a hole.
+- A comparator keeps reading a block in the wall, like a copper bulb or a respawn anchor, while it is a hole.
+- A redstone lamp or a piston in the wall now also catches up with a signal it missed if the world was saved and loaded in the meantime. Before, it could stay on or off when it came back.
+
 ## 1.1.1
 
 - **Redstone in your walls keeps working.** A hole now passes on redstone just like the block it hides. Before, a redstone lamp behind it could go out while the hole was open, and stay out after it closed.

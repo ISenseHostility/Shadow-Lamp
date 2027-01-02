@@ -70,6 +70,11 @@ final class Compat {
 		level.neighborChanged(pos, state.getBlock(), pos);
 	}
 
+	/** What a comparator reads from a block. */
+	static int readSignal(Level level, BlockPos pos, BlockState state) {
+		return state.getAnalogOutputSignal(level, pos);
+	}
+
 	/** Shows a line of text above the hotbar. */
 	static void showOverlay(Player player, Component message) {
 		player.displayClientMessage(message, true);

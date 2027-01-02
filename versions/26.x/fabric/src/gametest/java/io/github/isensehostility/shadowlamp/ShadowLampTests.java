@@ -510,6 +510,35 @@ public class ShadowLampTests {
 		test.runAfterDelay(31, test::succeed);
 	}
 
+	/** What a hidden redstone lamp was about to do or missed, and what a comparator reads, must survive a reload as well. */
+	@GameTest(maxTicks = 60)
+	public void aHiddenBlockRemembersItsRedstoneAfterAReload(GameTestHelper test) {
+		BlockPos goesOut = new BlockPos(2, 3, 3);
+		BlockPos goesOn = new BlockPos(5, 3, 3);
+		BlockPos anchor = new BlockPos(3, 3, 6);
+		test.setBlock(goesOut.above(), Blocks.REDSTONE_BLOCK);
+		test.setBlock(goesOut, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(BlockStateProperties.LIT, true));
+		test.setBlock(goesOn, Blocks.REDSTONE_LAMP);
+		test.setBlock(anchor, Blocks.RESPAWN_ANCHOR.defaultBlockState().setValue(BlockStateProperties.RESPAWN_ANCHOR_CHARGES, 2));
+		test.runAfterDelay(5, () -> {
+			// It waits four ticks before it goes out.
+			test.setBlock(goesOut.above(), Blocks.AIR);
+			for (BlockPos pos : List.of(goesOut, goesOn, anchor)) {
+				test.assertTrue(ShadowBlockEntity.cast(test.getLevel(), test.absolutePos(pos)), "the block at " + pos + " doesn't open");
+			}
+			test.setBlock(goesOn.above(), Blocks.REDSTONE_BLOCK);
+			for (BlockPos pos : List.of(goesOut, goesOn, anchor)) {
+				reload(test, pos);
+			}
+			test.assertValueEqual(7, test.getBlockEntity(anchor, ShadowBlockEntity.class).signal(), "signal of the hidden block");
+		});
+		test.runAfterDelay(30, () -> {
+			test.assertBlockState(goesOut, Blocks.REDSTONE_LAMP.defaultBlockState());
+			test.assertBlockState(goesOn, Blocks.REDSTONE_LAMP.defaultBlockState().setValue(BlockStateProperties.LIT, true));
+			test.succeed();
+		});
+	}
+
 	/** Minecraft and other mods save blocks through this, up to 26.2. */
 	@GameTest
 	public void blocksCanDescribeThemselves(GameTestHelper test) {

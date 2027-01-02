@@ -2,6 +2,7 @@ package io.github.isensehostility.shadowlamp;
 
 import net.minecraft.advancements.AdvancementHolder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
@@ -74,6 +75,11 @@ final class Compat {
 	/** Tells only this block that something next to it changed. */
 	static void lookAround(Level level, BlockPos pos, BlockState state) {
 		level.neighborChanged(pos, state.getBlock(), null);
+	}
+
+	/** What a comparator reads from a block. */
+	static int readSignal(Level level, BlockPos pos, BlockState state) {
+		return state.getAnalogOutputSignal(level, pos, Direction.NORTH);
 	}
 
 	/** Shows a line of text above the hotbar. */

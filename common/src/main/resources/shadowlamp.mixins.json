@@ -5,6 +5,9 @@
 	"compatibilityLevel": "JAVA_${java}",
 	"mixins": [
 		"BlockStateMixin",
+		"ComparatorMixin",
+		"FireMixin",
+		"LeavesMixin",
 		"MinecraftServerMixin",
 		"PlayerListMixin",
 		"SaplingMixin",

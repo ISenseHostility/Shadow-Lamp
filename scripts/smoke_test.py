@@ -331,6 +331,48 @@ class Tests:
         self.expect('  and then it does', self.is_block(24, 105, 8, 'oak_log'))
         s.run('fill 18 100 2 30 122 14 air', 'kill @e[type=item]')
 
+    def fire_and_leaves(self):
+        """A fire asks the block under it whether it may go on, and leaves ask the one next to them whether it is a log."""
+        s = self.server
+        fire, leaves = self.is_block(22, 105, 6, 'fire'), self.is_block(26, 105, 10, 'oak_leaves[distance=1]')
+        # The newest versions only let a fire burn near a player. The others don't know this rule.
+        s.run('gamerule minecraft:fire_spread_radius_around_player -1', 'kill @e[tag=cow]', 'fill 18 100 2 30 110 14 air', 'fill 18 104 2 30 104 14 stone',
+              'setblock 22 104 6 netherrack', 'setblock 22 105 6 fire[age=15]', 'setblock 19 105 3 fire[age=15]',
+              'setblock 26 104 10 oak_log', 'setblock 26 105 10 oak_leaves[distance=1,persistent=false]', f'setblock 24 109 8 {LAMP}[facing=down,lit=true]')
+        time.sleep(0.5)
+        s.run('fill 23 107 7 25 107 9 stone')
+        self.expect('the ground under a fire and leaves opens', self.is_block(22, 104, 6, SHADOW), self.is_block(26, 104, 10, SHADOW))
+        # Makes the leaves look again how far away their log is.
+        s.run('setblock 26 105 11 glass', 'setblock 26 105 11 air')
+        self.stays('  the fire burns on, and the leaves still know their log', fire, leaves, seconds=6)
+        self.expect('  while a fire on stone goes out', self.is_block(19, 105, 3, 'air'))
+        s.run('fill 23 107 7 25 107 9 air')
+        self.expect('  and the ground comes back', self.is_block(22, 104, 6, 'netherrack'), self.is_block(26, 104, 10, 'oak_log'), fire, leaves)
+        s.run('setblock 22 104 6 stone', 'setblock 26 104 10 stone', 'setblock 22 105 6 fire[age=15]')
+        self.expect('  without it, the fire goes out and the leaves let go', self.is_block(22, 105, 6, 'air'), 'unless block 26 105 10 oak_leaves[distance=1]')
+        s.run('fill 18 100 2 30 110 14 air')
+
+    def comparators_at_the_wall(self):
+        """One comparator right behind a block that gives a signal, and one that reads such a block through another."""
+        s, spots = self.server, ('11 100 8', '12 101 8')
+        high, signal = ('respawn_anchor[charges=2]', 7) if self.minecraft == '1.20.1' else ('copper_bulb[lit=true]', 15)
+        reads = [f'if data block {spot} {{OutputSignal:{value}}}' for spot, value in zip(spots, (7, signal))]
+        self.build_room()
+        self.hero(5.6, 'opener')
+        s.run('tp @e[tag=opener] 5.6 100 20.5', 'setblock 11 100 8 air', 'setblock 11 101 8 stone', 'setblock 12 100 8 stone',
+              *(f'setblock {spot} comparator[facing=west]' for spot in spots), 'setblock 10 100 8 respawn_anchor[charges=2]', f'setblock 10 101 8 {high}')
+        self.expect('comparators read two blocks in the wall', *reads)
+        s.run('tp @e[tag=opener] 5.6 100 8.5')
+        self.expect('  the wall opens', self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW))
+        # Makes them read again.
+        s.run('setblock 11 100 9 glass', 'setblock 11 100 9 air', 'setblock 12 101 9 glass', 'setblock 12 101 9 air')
+        self.stays('  and they still read the hidden blocks', *reads, self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW))
+        s.run('tp @e[tag=opener] 5.6 100 20.5')
+        self.expect('  which come back', self.is_block(10, 100, 8, 'respawn_anchor[charges=2]'), self.is_block(10, 101, 8, high), *reads)
+        s.run('setblock 10 100 8 stone', 'setblock 10 101 8 stone')
+        self.expect('  and they stop when those are gone', *(f'if data block {spot} {{OutputSignal:0}}' for spot in spots))
+        s.run('kill @e[tag=opener]', 'fill 11 100 8 12 101 8 air')
+
     def first_run(self):
         s = self.server
         open_low, open_high = self.is_block(10, 100, 8, SHADOW), self.is_block(10, 101, 8, SHADOW)
@@ -390,6 +432,8 @@ class Tests:
         self.comparators()
         self.quiet_blocks()
         self.redstone_in_the_wall()
+        self.comparators_at_the_wall()
+        self.fire_and_leaves()
         self.azaleas()
         self.things_stay()
 
@@ -397,6 +441,12 @@ class Tests:
         self.build_room()
         s.run('tp @e[tag=hero] 5.6 100 8.5', 'kill @e[tag=guest]', 'kill @e[tag=cow]')
         self.expect('a hole is open before the restart', open_low, open_high)
+        # And one that a block holds open, with a redstone lamp behind it that gets power in the meantime.
+        s.run('fill 10 100 20 10 106 24 stone', 'setblock 10 100 22 redstone_lamp', f'setblock 4 100 22 {LAMP}[facing=east,lit=true]')
+        time.sleep(0.5)
+        s.run('setblock 8 100 22 gold_block')
+        self.expect('a redstone lamp is hidden before the restart', self.is_block(10, 100, 22, SHADOW))
+        s.run('setblock 11 100 22 redstone_block')
         s.run('save-all flush')
 
     def second_run(self):
@@ -406,6 +456,9 @@ class Tests:
         self.expect('the blocks survived the restart', self.is_block(10, 100, 8, 'oak_log[axis=x]'), self.is_block(10, 101, 8, 'sand'))
         s.run('tp @e[tag=hero] 7.5 100 8.5')
         self.expect('the lamp still remembers its wall', self.is_block(10, 100, 8, SHADOW))
+        self.expect('the redstone lamp is still hidden', self.is_block(10, 100, 22, SHADOW))
+        s.run('setblock 8 100 22 air')
+        self.expect('and comes back on, for the power it got before the restart', self.is_block(10, 100, 22, 'redstone_lamp[lit=true]'))
 
 
 class UpgradeTests(Tests):

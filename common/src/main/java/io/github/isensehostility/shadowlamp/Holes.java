@@ -12,6 +12,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.LeavesBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
@@ -78,6 +79,45 @@ public final class Holes {
 			}
 		};
 		return (LevelReader) Proxy.newProxyInstance(LevelReader.class.getClassLoader(), new Class<?>[] {LevelReader.class}, handler);
+	}
+
+	/** How far leaves are from a log, if one of the logs next to them is hidden. Seven is too far. */
+	public static int distanceToLog(LevelReader level, BlockPos leaves, int distance) {
+		if (distance > 1 && level instanceof Level world) {
+			for (Direction side : Direction.values()) {
+				BlockPos neighbor = leaves.relative(side);
+				if (isAt(world, neighbor)) {
+					distance = Math.min(distance, LeavesBlock.getOptionalDistanceAt(ShadowRules.solidState(world, neighbor)).orElse(6) + 1);
+				}
+			}
+		}
+		return distance;
+	}
+
+	/**
+	 * What a comparator reads from the wall. Like the game does it: from the block in front of it, or else from the one
+	 * behind that. The game itself finds nothing to read where there is a hole.
+	 */
+	public static int readByComparator(Level level, BlockPos comparator, Direction side, int signal) {
+		BlockPos near = comparator.relative(side);
+		int hidden = hiddenSignal(level, near);
+		if (hidden >= 0) {
+			return hidden;
+		}
+		BlockState state = level.getBlockState(near);
+		if (signal < 15 && !state.hasAnalogOutputSignal() && state.isRedstoneConductor(level, near)) {
+			return Math.max(signal, hiddenSignal(level, near.relative(side)));
+		}
+		return signal;
+	}
+
+	private static int hiddenSignal(Level level, BlockPos pos) {
+		return isAt(level, pos) && level.getBlockEntity(pos) instanceof ShadowBlockEntity shadow ? shadow.signal() : ShadowBlockEntity.NO_SIGNAL;
+	}
+
+	/** Whether there is a hole at exactly this place. */
+	public static boolean isAt(Level level, BlockPos pos) {
+		return level.getBlockState(pos).is(ModContent.shadow);
 	}
 
 	/** Whether the ground that a tree here would stand on has a hole in it. Trunks are up to two blocks wide. */
